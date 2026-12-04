@@ -1,5 +1,6 @@
 from datetime import datetime, date
-from pydantic import BaseModel
+from typing import List, Optional
+from pydantic import BaseModel, ConfigDict
 
 
 # --- РЕЦЕПТЫ ---
@@ -24,6 +25,7 @@ class WhatToCookOut(BaseModel):
     calories: float | None = None
     total_ingredients: int
     available_ingredients: int
+    earliest_expiration: date | None = None
 
 
 # --- ДНЕВНИК ПИТАНИЯ ---
@@ -86,6 +88,7 @@ class RationItemOut(BaseModel):
     fats: float
     carbs: float
 
+
 class RationOut(BaseModel):
     target_calories: float
     eaten_today: float
@@ -94,13 +97,85 @@ class RationOut(BaseModel):
     recipes: list[str]
 
 
-# --- РЕЦЕПТЫ И ПРИОРИТЕТ ПО СРОКУ ГОДНОСТИ ---
+# --- ГОЛОСОВОЙ ВВОД И ПАРСИНГ ---
 
-class WhatToCookOut(BaseModel):
+class VoiceParseRequest(BaseModel):
+    user_id: int
+    text: str
+
+
+class VoiceParsedItemOut(BaseModel):
+    product_id: int
+    name: str
+    grams: float
+    unit: str
+
+
+class VoiceParseOut(BaseModel):
+    user_id: int
+    raw_text: str
+    items: list[VoiceParsedItemOut]
+
+
+# --- ХОЛОДИЛЬНИК И ПРОДУКТЫ (ЧАСТЬ ПОДРУГИ) ---
+
+class ProductShort(BaseModel):
     id: int
     name: str
-    instructions: str
-    calories: float | None = None
-    total_ingredients: int
-    available_ingredients: int
-    earliest_expiration: date | None = None
+    category: str
+    calories: float
+    proteins: float
+    fats: float
+    carbs: float
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FridgeItemAdd(BaseModel):
+    product_id: int
+    quantity: float
+    added_date: date = date.today()
+    expiration_date: Optional[date] = None
+
+
+class FridgeItemResponse(BaseModel):
+    id: int
+    quantity: float
+    added_date: date
+    expiration_date: Optional[date] = None
+    product: Optional[ProductShort] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AlternativeProduct(BaseModel):
+    id: int
+    name: str
+    calories: float
+    health_score: Optional[int] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AlternativesResponse(BaseModel):
+    original_product: str
+    category: str
+    alternatives: List[AlternativeProduct]
+
+
+# --- УВЕДОМЛЕНИЯ (ЧАСТЬ ПОДРУГИ) ---
+
+class NotificationSettingsUpdate(BaseModel):
+    push_enabled: bool = True
+    expiry_alerts: bool = True
+    telegram_alerts: bool = False
+
+
+class NotificationResponse(BaseModel):
+    id: int
+    title: str
+    message: str
+    is_read: bool
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
