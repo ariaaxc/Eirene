@@ -1,17 +1,24 @@
 from typing import List
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
+from app.api.auth_router import get_current_user
 from app.core.database import session_factory
-from app.models import Notification, NotificationSettings
+from app.models import Notification, NotificationSettings, User
 from app.schemas import NotificationSettingsUpdate, NotificationResponse
 
 router = APIRouter(prefix="/notifications", tags=["Уведомления"])
 
-@router.post("/settings/{user_id}")
-async def save_settings(user_id: int, settings: NotificationSettingsUpdate):
+
+@router.post("/settings")
+async def save_settings(
+    settings: NotificationSettingsUpdate,
+    current_user: User = Depends(get_current_user),
+):
     async with session_factory() as session:
-        query = select(NotificationSettings).where(NotificationSettings.user_id == user_id)
+        query = select(NotificationSettings).where(
+            NotificationSettings.user_id == current_user.id
+        )
         result = await session.execute(query)
         db_settings = result.scalar_one_or_none()
 
@@ -21,7 +28,7 @@ async def save_settings(user_id: int, settings: NotificationSettingsUpdate):
             db_settings.telegram_alerts = settings.telegram_alerts
         else:
             db_settings = NotificationSettings(
-                user_id=user_id,
+                user_id=current_user.id,
                 push_enabled=settings.push_enabled,
                 expiry_alerts=settings.expiry_alerts,
                 telegram_alerts=settings.telegram_alerts,
@@ -31,12 +38,13 @@ async def save_settings(user_id: int, settings: NotificationSettingsUpdate):
         await session.commit()
         return {"status": "success", "message": "Настройки сохранены"}
 
-@router.get("/{user_id}", response_model=List[NotificationResponse])
-async def get_notifications(user_id: int):
+
+@router.get("", response_model=List[NotificationResponse])
+async def get_notifications(current_user: User = Depends(get_current_user)):
     async with session_factory() as session:
         query = (
             select(Notification)
-            .where(Notification.user_id == user_id)
+            .where(Notification.user_id == current_user.id)
             .order_by(Notification.created_at.desc())
         )
         result = await session.execute(query)

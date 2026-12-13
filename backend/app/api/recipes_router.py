@@ -1,15 +1,14 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func, and_, text
 from sqlalchemy.orm import selectinload
 
+from app.api.auth_router import get_current_user
 from app.core.database import session_factory
-from app.models import Recipe, RecipeIngredient, UserFridge, Product
+from app.models import Recipe, RecipeIngredient, UserFridge, Product, User
 from app.schemas import RecipeOut, WhatToCookOut
 
 router = APIRouter(prefix="/recipes", tags=["Каталог рецептов"])
 
-
-# 1. Каталог рецептов с пагинацией
 @router.get("", response_model=list[RecipeOut])
 async def get_recipes_catalog(page: int = 1, limit: int = 10):
     async with session_factory() as session:
@@ -22,25 +21,20 @@ async def get_recipes_catalog(page: int = 1, limit: int = 10):
         result = await session.execute(query)
         return result.scalars().all()
 
-
-# 2. Что приготовить: приоритет по продуктам с истекающим сроком годности
-# (Обязательно стоит ВЫШЕ /{recipe_id}, чтобы маршруты не конфликтовали)
 @router.get("/what-to-cook", response_model=list[WhatToCookOut])
-async def get_what_to_cook(user_id: int, only_ready: bool = False):
+async def get_what_to_cook(only_ready: bool = False, current_user: User = Depends(get_current_user)):
     async with session_factory() as session:
         total_cnt = func.count(RecipeIngredient.product_id)
         avail_cnt = func.count(UserFridge.id)
 
-        # Считаем дату просрочки (дата добавления + срок годности) и берем самую ближайшую
         exp_date = func.date_add(
             UserFridge.added_date, text("INTERVAL products.shelf_life_days DAY")
         )
         earliest_exp = func.min(exp_date)
 
-        # Условие, что продукт есть в холодильнике в нужном количестве
         has_product = and_(
             UserFridge.product_id == RecipeIngredient.product_id,
-            UserFridge.user_id == user_id,
+            UserFridge.user_id == current_user.id,
             UserFridge.quantity >= RecipeIngredient.quantity,
         )
 
@@ -67,8 +61,6 @@ async def get_what_to_cook(user_id: int, only_ready: bool = False):
         result = await session.execute(query)
         return result.all()
 
-
-# 3. Подробный рецепт по ID (добавлено из части подруги)
 @router.get("/{recipe_id}", response_model=RecipeOut)
 async def get_recipe_detail(recipe_id: int):
     async with session_factory() as session:
@@ -82,5 +74,4 @@ async def get_recipe_detail(recipe_id: int):
 
         if not recipe:
             raise HTTPException(status_code=404, detail="Рецепт не найден")
-
         return recipe

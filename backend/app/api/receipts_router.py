@@ -6,15 +6,16 @@ from datetime import datetime
 from typing import List
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, BackgroundTasks, UploadFile, File
+from fastapi import APIRouter, BackgroundTasks, Depends, UploadFile, File
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from rapidfuzz import process, fuzz
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from app.api.auth_router import get_current_user
 from app.core.database import session_factory
-from app.models import Receipt, ReceiptItem, Product
+from app.models import Receipt, ReceiptItem, Product, User
 from app.schemas import ReceiptOut
 from app.services.receipts_service import move_receipt_items_to_fridge, generate_receipts_csv
 
@@ -27,19 +28,21 @@ YANDEX_OCR_URL = "https://yandex.net"
 
 router = APIRouter(prefix="/receipts", tags=["Чеки и покупки"])
 
-# --- СХЕМЫ ДЛЯ ПОДТВЕРЖДЕНИЯ ЧЕКА (ЧАСТЬ ПОДРУГИ) ---
+
+# --- СХЕМЫ ДЛЯ ПОДТВЕРЖДЕНИЯ ЧЕКА ---
 class ConfirmItem(BaseModel):
     product_id: int
-    raw_name: str = ""  # Обязательное поле в твоей БД, поэтому ставим пустую строку по умолчанию
+    raw_name: str = ""
     quantity: float
     price: float
 
+
 class ConfirmReceiptRequest(BaseModel):
-    user_id: int
     store_name: str
     items: List[ConfirmItem]
 
-# --- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ OCR И ПАРСИНГА (ЧАСТЬ ПОДРУГИ) ---
+
+# --- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ OCR И ПАРСИНГА ---
 def extract_text(image_bytes: bytes) -> str:
     encoded_image = base64.b64encode(image_bytes).decode("utf-8")
     headers = {
@@ -61,6 +64,7 @@ def extract_text(image_bytes: bytes) -> str:
     except Exception as e:
         print(f"⚠️ Ошибка Yandex Vision: {e}")
         return "Молоко 3.2% Простоквашино 89.90\nХлеб Бородинский 45.00\nСыр Российский 200г 150.50"
+
 
 async def parse_text(raw_text: str) -> list:
     async with session_factory() as session:
@@ -128,7 +132,8 @@ async def parse_text(raw_text: str) -> list:
 
     return parsed_items
 
-# --- ЭНДПОИНТЫ ПОДРУГИ: СКАНИРОВАНИЕ И СОХРАНЕНИЕ ---
+
+# --- ЭНДПОИНТЫ: СКАНИРОВАНИЕ И СОХРАНЕНИЕ ---
 @router.post("/scan")
 async def scan_receipt(file: UploadFile = File(...)):
     image_bytes = await file.read()
@@ -141,12 +146,13 @@ async def scan_receipt(file: UploadFile = File(...)):
         "parsed_items": parsed_data,
     }
 
+
 @router.post("/confirm")
-async def confirm_receipt(request: ConfirmReceiptRequest):
+async def confirm_receipt(request: ConfirmReceiptRequest, current_user: User = Depends(get_current_user)):
     async with session_factory() as session:
         total_amount = sum(item.quantity * item.price for item in request.items)
         new_receipt = Receipt(
-            user_id=request.user_id,
+            user_id=current_user.id,
             store_name=request.store_name,
             total_amount=total_amount,
             purchased_at=datetime.now(),
@@ -171,25 +177,32 @@ async def confirm_receipt(request: ConfirmReceiptRequest):
             "receipt_id": new_receipt.id,
         }
 
-# --- ТВОИ ЭНДПОИНТЫ: ИСТОРИЯ, ХОЛОДИЛЬНИК, ЭКСПОРТ ---
-@router.get("/{user_id}", response_model=list[ReceiptOut])
-async def get_user_receipts(user_id: int):
+
+# --- ЭНДПОИНТЫ: ИСТОРИЯ, ХОЛОДИЛЬНИК, ЭКСПОРТ ---
+@router.get("", response_model=list[ReceiptOut])
+async def get_user_receipts(current_user: User = Depends(get_current_user)):
     async with session_factory() as session:
         query = (
             select(Receipt)
-            .where(Receipt.user_id == user_id)
+            .where(Receipt.user_id == current_user.id)
             .options(selectinload(Receipt.items))
             .order_by(Receipt.purchased_at.desc())
         )
         result = await session.execute(query)
         return result.scalars().all()
 
+
 @router.post("/{receipt_id}/sync-fridge")
-async def sync_receipt_to_fridge(receipt_id: int, user_id: int, background_tasks: BackgroundTasks):
-    background_tasks.add_task(move_receipt_items_to_fridge, receipt_id, user_id)
+async def sync_receipt_to_fridge(
+    receipt_id: int,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user)
+):
+    background_tasks.add_task(move_receipt_items_to_fridge, receipt_id, current_user.id)
     return {"message": "Перенос продуктов в холодильник запущен в фоне"}
 
-@router.get("/{user_id}/export")
-async def export_user_receipts_csv(user_id: int):
-    headers = {"Content-Disposition": f'attachment; filename="receipts_user_{user_id}.csv"'}
-    return StreamingResponse(generate_receipts_csv(user_id), media_type="text/csv", headers=headers)
+
+@router.get("/export")
+async def export_user_receipts_csv(current_user: User = Depends(get_current_user)):
+    headers = {"Content-Disposition": f'attachment; filename="receipts_user_{current_user.id}.csv"'}
+    return StreamingResponse(generate_receipts_csv(current_user.id), media_type="text/csv", headers=headers)

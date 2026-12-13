@@ -3,6 +3,32 @@ from typing import List, Optional
 from pydantic import BaseModel, ConfigDict
 
 
+# --- ПОЛЬЗОВАТЕЛИ И АВТОРИЗАЦИЯ ---
+
+class UserCreate(BaseModel):
+    username: str
+    email: str
+    password: str
+
+
+class UserOut(BaseModel):
+    id: int
+    username: str
+    email: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class TokenData(BaseModel):
+    user_id: Optional[int] = None
+
+
 # --- РЕЦЕПТЫ ---
 
 class RecipeIngredientOut(BaseModel):
@@ -31,7 +57,6 @@ class WhatToCookOut(BaseModel):
 # --- ДНЕВНИК ПИТАНИЯ ---
 
 class MealLogCreate(BaseModel):
-    user_id: int
     product_id: int
     quantity: float
     meal_type: str  # breakfast, lunch, dinner, snack
@@ -72,7 +97,6 @@ class ReceiptOut(BaseModel):
 # --- РАЦИОН И КБЖУ ---
 
 class RationTargetCreate(BaseModel):
-    user_id: int
     target_calories: float
     target_proteins: float
     target_fats: float
@@ -100,7 +124,6 @@ class RationOut(BaseModel):
 # --- ГОЛОСОВОЙ ВВОД И ПАРСИНГ ---
 
 class VoiceParseRequest(BaseModel):
-    user_id: int
     text: str
 
 

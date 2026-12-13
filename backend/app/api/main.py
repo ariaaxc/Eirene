@@ -9,24 +9,20 @@ from app.api.voice_router import router as voice_router
 from app.api.products_router import router as products_router
 from app.api.fridge_router import router as fridge_router
 from app.api.notifications_router import router as notifications_router
+from app.api.auth_router import router as auth_router
 
 app = FastAPI(title="Дневник питания и рецептов")
 
 app.include_router(meals_router, prefix="/api")
-
 app.include_router(recipes_router, prefix="/api")
-
 app.include_router(receipts_router, prefix="/api")
-
 app.include_router(ration_router, prefix="/api")
-
 app.include_router(voice_router, prefix="/api")
-
 app.include_router(products_router, prefix="/api")
-
 app.include_router(fridge_router, prefix="/api")
-
 app.include_router(notifications_router, prefix="/api")
+app.include_router(auth_router, prefix="/api")
+
 
 @app.get("/")
 async def root():
