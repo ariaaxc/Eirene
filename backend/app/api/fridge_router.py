@@ -11,6 +11,7 @@ from app.schemas import FridgeItemAdd, FridgeItemResponse
 
 router = APIRouter(prefix="/fridge", tags=["Холодильник"])
 
+
 @router.get("", response_model=List[FridgeItemResponse])
 async def get_user_fridge(current_user: User = Depends(get_current_user)):
     async with session_factory() as session:
@@ -22,8 +23,11 @@ async def get_user_fridge(current_user: User = Depends(get_current_user)):
         result = await session.execute(query)
         return result.scalars().all()
 
+
 @router.post("", response_model=FridgeItemResponse)
-async def add_to_fridge(item: FridgeItemAdd, current_user: User = Depends(get_current_user)):
+async def add_to_fridge(
+    item: FridgeItemAdd, current_user: User = Depends(get_current_user)
+):
     async with session_factory() as session:
         product = await session.get(Product, item.product_id)
         if not product:
@@ -41,6 +45,7 @@ async def add_to_fridge(item: FridgeItemAdd, current_user: User = Depends(get_cu
         await session.refresh(new_item)
         return new_item
 
+
 @router.delete("/{id}")
 async def delete_from_fridge(id: int, current_user: User = Depends(get_current_user)):
     async with session_factory() as session:
@@ -52,16 +57,20 @@ async def delete_from_fridge(id: int, current_user: User = Depends(get_current_u
         await session.commit()
         return {"message": "Продукт удален из холодильника"}
 
+
 @router.get("/volume")
 async def get_fridge_volume(current_user: User = Depends(get_current_user)):
     TOTAL_LIMIT = 10000.0
     async with session_factory() as session:
-        query = select(func.sum(UserFridge.quantity)).where(UserFridge.user_id == current_user.id)
+        query = select(func.sum(UserFridge.quantity)).where(
+            UserFridge.user_id == current_user.id
+        )
         result = await session.execute(query)
         total_weight = result.scalar() or 0.0
 
         percentage = min(round((float(total_weight) / TOTAL_LIMIT) * 100, 2), 100.0)
         return {"total_weight": float(total_weight), "fill_percentage": percentage}
+
 
 @router.get("/expiring", response_model=List[FridgeItemResponse])
 async def get_expiring_products(current_user: User = Depends(get_current_user)):

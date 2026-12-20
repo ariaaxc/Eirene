@@ -15,8 +15,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 
 async def get_current_user(
-        token: str = Depends(oauth2_scheme),
-        db: AsyncSession = Depends(get_session)
+    token: str = Depends(oauth2_scheme), db: AsyncSession = Depends(get_session)
 ) -> User:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -47,11 +46,13 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_session)):
 
 @router.post("/login", response_model=Token)
 async def login(
-        form_data: OAuth2PasswordRequestForm = Depends(),
-        db: AsyncSession = Depends(get_session)
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: AsyncSession = Depends(get_session),
 ):
 
-    user = await user_service.authenticate_user(db, form_data.username, form_data.password)
+    user = await user_service.authenticate_user(
+        db, form_data.username, form_data.password
+    )
     if not user:
         raise HTTPException(status_code=401, detail="Неверный email или пароль")
 

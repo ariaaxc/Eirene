@@ -2,8 +2,8 @@ from datetime import datetime, date
 from typing import List, Optional
 from pydantic import BaseModel, ConfigDict
 
-
 # --- ПОЛЬЗОВАТЕЛИ И АВТОРИЗАЦИЯ ---
+
 
 class UserCreate(BaseModel):
     username: str
@@ -31,6 +31,7 @@ class TokenData(BaseModel):
 
 # --- РЕЦЕПТЫ ---
 
+
 class RecipeIngredientOut(BaseModel):
     product_id: int
     quantity: float
@@ -56,6 +57,7 @@ class WhatToCookOut(BaseModel):
 
 # --- ДНЕВНИК ПИТАНИЯ ---
 
+
 class MealLogCreate(BaseModel):
     product_id: int
     quantity: float
@@ -77,6 +79,7 @@ class MealLogOut(BaseModel):
 
 # --- ЧЕКИ И ПОКУПКИ ---
 
+
 class ReceiptItemOut(BaseModel):
     id: int
     product_id: int | None = None
@@ -95,6 +98,7 @@ class ReceiptOut(BaseModel):
 
 
 # --- РАЦИОН И КБЖУ ---
+
 
 class RationTargetCreate(BaseModel):
     target_calories: float
@@ -123,6 +127,7 @@ class RationOut(BaseModel):
 
 # --- ГОЛОСОВОЙ ВВОД И ПАРСИНГ ---
 
+
 class VoiceParseRequest(BaseModel):
     text: str
 
@@ -141,6 +146,7 @@ class VoiceParseOut(BaseModel):
 
 
 # --- ХОЛОДИЛЬНИК И ПРОДУКТЫ (ЧАСТЬ ПОДРУГИ) ---
+
 
 class ProductShort(BaseModel):
     id: int
@@ -187,6 +193,7 @@ class AlternativesResponse(BaseModel):
 
 
 # --- УВЕДОМЛЕНИЯ (ЧАСТЬ ПОДРУГИ) ---
+
 
 class NotificationSettingsUpdate(BaseModel):
     push_enabled: bool = True

@@ -11,7 +11,9 @@ async def build_greedy_ration(user_id: int, target_calories: float):
         eaten_query = (
             select(func.sum(Product.calories * (MealLog.quantity / 100.0)))
             .join(Product, MealLog.product_id == Product.id)
-            .where(MealLog.user_id == user_id, func.date(MealLog.eaten_at) == date.today())
+            .where(
+                MealLog.user_id == user_id, func.date(MealLog.eaten_at) == date.today()
+            )
         )
         eaten_result = await session.execute(eaten_query)
         eaten_calories = float(eaten_result.scalar() or 0.0)

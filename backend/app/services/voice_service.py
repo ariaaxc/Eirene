@@ -16,13 +16,14 @@ async def parse_voice_text(user_id: int, text: str) -> VoiceParseOut:
         for product in products:
             prod_name = product.name.lower()
             if prod_name in clean_text:
-                match = re.search(rf"(\d+)\s*(?:г|гр|грамм\w*)?\s*{re.escape(prod_name)}|{re.escape(prod_name)}\s*(\d+)", clean_text)
+                match = re.search(
+                    rf"(\d+)\s*(?:г|гр|грамм\w*)?\s*{re.escape(prod_name)}|{re.escape(prod_name)}\s*(\d+)",
+                    clean_text,
+                )
                 grams = float(match.group(1) or match.group(2)) if match else 100.0
                 items.append(
                     VoiceParsedItemOut(
-                        product_id=product.id,
-                        name=product.name,
-                        grams=grams
+                        product_id=product.id, name=product.name, grams=grams
                     )
                 )
 

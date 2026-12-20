@@ -8,6 +8,7 @@ from app.schemas import ProductShort, AlternativesResponse
 
 router = APIRouter(prefix="/products", tags=["Справочник продуктов"])
 
+
 @router.get("", response_model=List[ProductShort])
 async def search_products(
     query: str = Query("", description="Поиск по названию для автокомплита"),
@@ -17,6 +18,7 @@ async def search_products(
         stmt = select(Product).where(Product.name.ilike(f"%{query}%")).limit(limit)
         result = await session.execute(stmt)
         return result.scalars().all()
+
 
 @router.get("/{product_id}/alternatives", response_model=AlternativesResponse)
 async def get_healthy_alternatives(product_id: int):

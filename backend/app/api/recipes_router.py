@@ -9,6 +9,7 @@ from app.schemas import RecipeOut, WhatToCookOut
 
 router = APIRouter(prefix="/recipes", tags=["Каталог рецептов"])
 
+
 @router.get("", response_model=list[RecipeOut])
 async def get_recipes_catalog(page: int = 1, limit: int = 10):
     async with session_factory() as session:
@@ -21,8 +22,11 @@ async def get_recipes_catalog(page: int = 1, limit: int = 10):
         result = await session.execute(query)
         return result.scalars().all()
 
+
 @router.get("/what-to-cook", response_model=list[WhatToCookOut])
-async def get_what_to_cook(only_ready: bool = False, current_user: User = Depends(get_current_user)):
+async def get_what_to_cook(
+    only_ready: bool = False, current_user: User = Depends(get_current_user)
+):
     async with session_factory() as session:
         total_cnt = func.count(RecipeIngredient.product_id)
         avail_cnt = func.count(UserFridge.id)
@@ -60,6 +64,7 @@ async def get_what_to_cook(only_ready: bool = False, current_user: User = Depend
 
         result = await session.execute(query)
         return result.all()
+
 
 @router.get("/{recipe_id}", response_model=RecipeOut)
 async def get_recipe_detail(recipe_id: int):

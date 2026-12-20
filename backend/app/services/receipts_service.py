@@ -4,6 +4,7 @@ from sqlalchemy import select
 from app.core.database import session_factory
 from app.models import Receipt, ReceiptItem, UserFridge
 
+
 # Фоновая задача: перекидываем продукты из чека в холодильник
 async def move_receipt_items_to_fridge(receipt_id: int, user_id: int):
     async with session_factory() as session:
@@ -26,6 +27,7 @@ async def move_receipt_items_to_fridge(receipt_id: int, user_id: int):
             )
 
         await session.commit()
+
 
 # Генератор CSV: отдаем историю покупок по одной строчке
 async def generate_receipts_csv(user_id: int):

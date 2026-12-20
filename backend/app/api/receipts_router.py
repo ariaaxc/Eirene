@@ -17,7 +17,10 @@ from app.api.auth_router import get_current_user
 from app.core.database import session_factory
 from app.models import Receipt, ReceiptItem, Product, User
 from app.schemas import ReceiptOut
-from app.services.receipts_service import move_receipt_items_to_fridge, generate_receipts_csv
+from app.services.receipts_service import (
+    move_receipt_items_to_fridge,
+    generate_receipts_csv,
+)
 
 # Загружаем ключи из backend/.env
 load_dotenv()
@@ -57,10 +60,16 @@ def extract_text(image_bytes: bytes) -> str:
         "content": encoded_image,
     }
     try:
-        response = requests.post(YANDEX_OCR_URL, headers=headers, json=payload, timeout=15)
+        response = requests.post(
+            YANDEX_OCR_URL, headers=headers, json=payload, timeout=15
+        )
         response.raise_for_status()
         result = response.json()
-        return result.get("result", {}).get("textAnnotation", {}).get("fullText", "Текст не найден")
+        return (
+            result.get("result", {})
+            .get("textAnnotation", {})
+            .get("fullText", "Текст не найден")
+        )
     except Exception as e:
         print(f"⚠️ Ошибка Yandex Vision: {e}")
         return "Молоко 3.2% Простоквашино 89.90\nХлеб Бородинский 45.00\nСыр Российский 200г 150.50"
@@ -78,11 +87,42 @@ async def parse_text(raw_text: str) -> list:
     lines = clean_text.split("\n")
 
     blacklist = [
-        "ИТОГ", "НДС", "СУММА", "КАССИР", "СМЕНА", "КАССА", "КАРТА", "ТЕРМИНАЛ",
-        "МЕРЧАНТ", "КЛИЕНТ", "МЕСТО", "ОПЛАТА", "ПОЛУЧЕНО", "СДАЧА", "ЧЕК",
-        "ТАНДЕР", "МАГНИТ", "ГОРЯЧАЯ", "АДРЕС", "МОСКВА", "ТВЕРСКАЯ", "КОМИССИЯ",
-        "АВТОРИЗАЦИИ", "БАЛАНС", "НАЧИСЛЕНО", "АКЦИИ", "НАКЛЕЙКИ", "ПРИХОД",
-        "ДИРЕКТОР", "МАГАЗИН", "ЛИНИЯ", "ПРОДАЖА", "БОНУС", "РУБ", "ВИД", "ВРЕМЯ",
+        "ИТОГ",
+        "НДС",
+        "СУММА",
+        "КАССИР",
+        "СМЕНА",
+        "КАССА",
+        "КАРТА",
+        "ТЕРМИНАЛ",
+        "МЕРЧАНТ",
+        "КЛИЕНТ",
+        "МЕСТО",
+        "ОПЛАТА",
+        "ПОЛУЧЕНО",
+        "СДАЧА",
+        "ЧЕК",
+        "ТАНДЕР",
+        "МАГНИТ",
+        "ГОРЯЧАЯ",
+        "АДРЕС",
+        "МОСКВА",
+        "ТВЕРСКАЯ",
+        "КОМИССИЯ",
+        "АВТОРИЗАЦИИ",
+        "БАЛАНС",
+        "НАЧИСЛЕНО",
+        "АКЦИИ",
+        "НАКЛЕЙКИ",
+        "ПРИХОД",
+        "ДИРЕКТОР",
+        "МАГАЗИН",
+        "ЛИНИЯ",
+        "ПРОДАЖА",
+        "БОНУС",
+        "РУБ",
+        "ВИД",
+        "ВРЕМЯ",
     ]
 
     parsed_items = []
@@ -109,7 +149,12 @@ async def parse_text(raw_text: str) -> list:
         if price is None:
             continue
 
-        clean_name = re.sub(r"[0-9]+[.,]?[0-9]*\s*(кг|г|гр|шт|л|мл|п/уп|пл/б|к/кор).*", "", line, flags=re.IGNORECASE)
+        clean_name = re.sub(
+            r"[0-9]+[.,]?[0-9]*\s*(кг|г|гр|шт|л|мл|п/уп|пл/б|к/кор).*",
+            "",
+            line,
+            flags=re.IGNORECASE,
+        )
         clean_name = re.sub(r"[^а-яА-ЯёЁa-zA-Z\s]", "", clean_name)
         clean_name = " ".join(clean_name.split())
 
@@ -121,14 +166,16 @@ async def parse_text(raw_text: str) -> list:
         if best_match and best_match[1] >= 75:
             matched_name = best_match[0]
             product = product_dict[matched_name]
-            parsed_items.append({
-                "raw_name": line,
-                "clean_name": clean_name,
-                "matched_name": product.name,
-                "product_id": product.id,
-                "price": price,
-                "confidence": round(best_match[1], 2),
-            })
+            parsed_items.append(
+                {
+                    "raw_name": line,
+                    "clean_name": clean_name,
+                    "matched_name": product.name,
+                    "product_id": product.id,
+                    "price": price,
+                    "confidence": round(best_match[1], 2),
+                }
+            )
 
     return parsed_items
 
@@ -148,7 +195,9 @@ async def scan_receipt(file: UploadFile = File(...)):
 
 
 @router.post("/confirm")
-async def confirm_receipt(request: ConfirmReceiptRequest, current_user: User = Depends(get_current_user)):
+async def confirm_receipt(
+    request: ConfirmReceiptRequest, current_user: User = Depends(get_current_user)
+):
     async with session_factory() as session:
         total_amount = sum(item.quantity * item.price for item in request.items)
         new_receipt = Receipt(
@@ -196,7 +245,7 @@ async def get_user_receipts(current_user: User = Depends(get_current_user)):
 async def sync_receipt_to_fridge(
     receipt_id: int,
     background_tasks: BackgroundTasks,
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     background_tasks.add_task(move_receipt_items_to_fridge, receipt_id, current_user.id)
     return {"message": "Перенос продуктов в холодильник запущен в фоне"}
@@ -204,5 +253,9 @@ async def sync_receipt_to_fridge(
 
 @router.get("/export")
 async def export_user_receipts_csv(current_user: User = Depends(get_current_user)):
-    headers = {"Content-Disposition": f'attachment; filename="receipts_user_{current_user.id}.csv"'}
-    return StreamingResponse(generate_receipts_csv(current_user.id), media_type="text/csv", headers=headers)
+    headers = {
+        "Content-Disposition": f'attachment; filename="receipts_user_{current_user.id}.csv"'
+    }
+    return StreamingResponse(
+        generate_receipts_csv(current_user.id), media_type="text/csv", headers=headers
+    )

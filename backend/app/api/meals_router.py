@@ -10,6 +10,7 @@ from app.schemas import MealLogCreate, MealLogOut
 
 router = APIRouter(prefix="/meals", tags=["Приемы пищи"])
 
+
 def build_meal_out(meal: MealLog, product: Product) -> MealLogOut:
     ratio = float(meal.quantity) / 100.0
     return MealLogOut(
@@ -25,8 +26,11 @@ def build_meal_out(meal: MealLog, product: Product) -> MealLogOut:
         total_carbs=round(float(product.carbs) * ratio, 1),
     )
 
+
 @router.post("", response_model=MealLogOut)
-async def create_meal(data: MealLogCreate, current_user: User = Depends(get_current_user)):
+async def create_meal(
+    data: MealLogCreate, current_user: User = Depends(get_current_user)
+):
     async with session_factory() as session:
         product = await session.get(Product, data.product_id)
         if not product:
@@ -44,12 +48,16 @@ async def create_meal(data: MealLogCreate, current_user: User = Depends(get_curr
         await session.refresh(new_meal)
         return build_meal_out(new_meal, product)
 
+
 @router.get("")
 async def get_daily_meals(current_user: User = Depends(get_current_user)):
     async with session_factory() as session:
         query = (
             select(MealLog)
-            .where(MealLog.user_id == current_user.id, func.date(MealLog.eaten_at) == date.today())
+            .where(
+                MealLog.user_id == current_user.id,
+                func.date(MealLog.eaten_at) == date.today(),
+            )
             .options(selectinload(MealLog.product))
             .order_by(MealLog.eaten_at.desc())
         )

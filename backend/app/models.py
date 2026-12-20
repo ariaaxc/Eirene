@@ -1,6 +1,16 @@
 from datetime import datetime, date
 from decimal import Decimal
-from sqlalchemy import String, Integer, Text, Numeric, Date, DateTime, ForeignKey, Boolean, func
+from sqlalchemy import (
+    String,
+    Integer,
+    Text,
+    Numeric,
+    Date,
+    DateTime,
+    ForeignKey,
+    Boolean,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from typing import Optional
 
@@ -54,9 +64,7 @@ class UserFridge(Base):
         ForeignKey("products.id", ondelete="CASCADE"), nullable=False
     )
     quantity: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
-    added_date: Mapped[date] = mapped_column(
-        Date, default=date.today, nullable=False
-    )
+    added_date: Mapped[date] = mapped_column(Date, default=date.today, nullable=False)
     # Добавлено для роутера холодильника подруги
     expiration_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     price: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
@@ -152,6 +160,7 @@ class RecipeIngredient(Base):
 
 # --- НОВЫЕ ТАБЛИЦЫ ИЗ ЧАСТИ ПОДРУГИ ---
 
+
 class NotificationSettings(Base):
     __tablename__ = "notification_settings"
 
@@ -161,7 +170,9 @@ class NotificationSettings(Base):
     )
     push_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     expiry_alerts: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    telegram_alerts: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    telegram_alerts: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
 
 
 class Notification(Base):

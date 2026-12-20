@@ -1,17 +1,19 @@
+from app.api.auth_router import router as auth_router
+from app.api.fridge_router import router as fridge_router
+from app.api.meals_router import router as meals_router
+from app.api.notifications_router import router as notifications_router
+from app.api.products_router import router as products_router
+from app.api.ration_router import router as ration_router
+from app.api.receipts_router import router as receipts_router
+from app.api.recipes_router import router as recipes_router
+from app.api.voice_router import router as voice_router
 from fastapi import FastAPI
+from prometheus_fastapi_instrumentator import Instrumentator
 import uvicorn
 
-from app.api.meals_router import router as meals_router
-from app.api.recipes_router import router as recipes_router
-from app.api.receipts_router import router as receipts_router
-from app.api.ration_router import router as ration_router
-from app.api.voice_router import router as voice_router
-from app.api.products_router import router as products_router
-from app.api.fridge_router import router as fridge_router
-from app.api.notifications_router import router as notifications_router
-from app.api.auth_router import router as auth_router
-
 app = FastAPI(title="Дневник питания и рецептов")
+
+Instrumentator().instrument(app).expose(app)
 
 app.include_router(meals_router, prefix="/api")
 app.include_router(recipes_router, prefix="/api")

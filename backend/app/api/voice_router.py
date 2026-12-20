@@ -6,6 +6,9 @@ from app.services.voice_service import parse_voice_text
 
 router = APIRouter(prefix="/voice", tags=["Голосовой ввод"])
 
+
 @router.post("/parse", response_model=VoiceParseOut)
-async def parse_voice(payload: VoiceParseRequest, current_user: User = Depends(get_current_user)):
+async def parse_voice(
+    payload: VoiceParseRequest, current_user: User = Depends(get_current_user)
+):
     return await parse_voice_text(user_id=current_user.id, text=payload.text)
