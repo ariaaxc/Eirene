@@ -1,13 +1,5 @@
-﻿# Маршрутизация
+# Маршрутизация
 
-Маршруты экспортируются из `src/router`:
+Подключите `AppRouter` из `src/router`. Публичные маршруты: `/login`, `/register`. Маршруты `/dashboard`, `/fridge`, `/recipes`, `/diary`, `/analytics`, `/purchase-history`, `/meal-plan` доступны после серверной проверки сессии. При открытии закрытого адреса без сессии пользователь перенаправляется на вход и после успешного входа возвращается обратно. `/` ведёт к `/dashboard`; неизвестные адреса показывают страницу 404.
 
-```tsx
-import { AppRouter } from './router';
 
-export function App() {
-  return <AppRouter />;
-}
-```
-
-Доступные пути находятся в `ROUTES`: `/dashboard`, `/fridge`, `/recipes`, `/diary` и `/analytics`. Корневой путь перенаправляется на `/dashboard`, неизвестные адреса показывают страницу 404.

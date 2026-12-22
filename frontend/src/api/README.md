@@ -1,19 +1,3 @@
-﻿# API client
+# API client
 
-`api` — единый Axios-инстанс для запросов к бэкенду.
-
-```ts
-import { api } from './api';
-
-const { data } = await api.get('/products');
-```
-
-URL берётся из `VITE_API_URL` и очищается от завершающего `/`. Если переменная окружения не задана, используется `http://localhost:8000/api`.
-
-Создайте `.env.local` для локальной разработки:
-
-```env
-VITE_API_URL=http://localhost:8000/api
-```
-
-Инстанс также добавляет `Authorization: Bearer ...`, если токен есть в `localStorage` под ключом `access_token`.
+Единый Axios-инстанс экспортируется из `src/api`. По умолчанию используется относительный `/api`; Vite в режиме разработки проксирует запросы на `VITE_PROXY_TARGET` (по умолчанию `http://127.0.0.1:8001`). `VITE_API_URL` позволяет задать другой базовый URL. Токен из `localStorage.access_token` добавляется в заголовок Bearer.

@@ -12,3 +12,6 @@
 .eirena-route-screen p { color: #64748b; margin: 0; max-width: 560px; }
 .eirena-route-screen__back { color: #047857; display: inline-block; font-weight: 650; margin-top: 24px; }
 @media (max-width: 640px) { .eirena-app-header { align-items: flex-start; flex-direction: column; gap: 12px; padding-bottom: 12px; padding-top: 14px; } .eirena-app-nav { width: 100%; } }
+.eirena-app-account { align-items: center; display: flex; gap: 8px; margin-left: auto; min-width: 0; }
+.eirena-app-account span { color: #64748b; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .eirena-app-account { margin-left: 0; } }
