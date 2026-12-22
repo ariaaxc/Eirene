@@ -1,0 +1,36 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [ main, master, dev ]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          pip install poetry
+          poetry install --no-root
+          pip install pytest httpx black flake8
+
+      - name: Run linters (Black & Flake8)
+        working-directory: backend
+        run: |
+          black --check app
+          flake8 app --max-line-length=120
+
+      - name: Run pytest
+        working-directory: backend
+        run: python -m pytest
