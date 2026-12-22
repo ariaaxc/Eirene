@@ -2,7 +2,7 @@
 .eirena-app-header { align-items: center; background: #fff; border-bottom: 1px solid #e2e8f0; display: flex; gap: 40px; min-height: 64px; padding: 0 clamp(20px, 5vw, 64px); }
 .eirena-app-brand { color: #047857; font-size: 20px; font-weight: 800; text-decoration: none; }
 .eirena-app-nav { display: flex; gap: 4px; overflow-x: auto; }
-.eirena-app-nav__link { border-radius: 8px; color: #64748b; font-size: 14px; padding: 9px 12px; text-decoration: none; white-space: nowrap; }
+.eirena-app-nav__link { border-radius: 8px; color: #64748b; font-size: 14px; padding: 9px 12px; text-decoration: none; transition: background-color .16s ease, color .16s ease; white-space: nowrap; }
 .eirena-app-nav__link:hover { background: #ecfdf5; color: #047857; }
 .eirena-app-nav__link--active { background: #ecfdf5; color: #047857; font-weight: 650; }
 .eirena-app-main { margin: 0 auto; max-width: 1200px; padding: clamp(24px, 5vw, 56px) 20px; }
@@ -15,3 +15,55 @@
 .eirena-app-account { align-items: center; display: flex; gap: 8px; margin-left: auto; min-width: 0; }
 .eirena-app-account span { color: #64748b; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) { .eirena-app-account { margin-left: 0; } }
+.eirena-app-menu {
+  display: none;
+}
+
+@media (max-width: 1450px) {
+  .eirena-app-header {
+    display: grid;
+    gap: 8px 16px;
+    grid-template-areas: 'brand account' 'nav nav';
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 12px clamp(16px, 4vw, 32px);
+  }
+  .eirena-app-brand { grid-area: brand; }
+  .eirena-app-account { grid-area: account; margin-left: 0; }
+  .eirena-app-nav {
+    flex-wrap: wrap;
+    grid-area: nav;
+    min-width: 0;
+    overflow: visible;
+    width: 100%;
+  }
+  .eirena-app-nav__link { align-items: center; display: inline-flex; min-height: 44px; }
+}
+
+@media (max-width: 640px) {
+  .eirena-app-header {
+    grid-template-areas: 'brand menu account' 'nav nav nav';
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .eirena-app-menu {
+    background: #ecfdf5;
+    border: 0;
+    border-radius: 8px;
+    color: #047857;
+    cursor: pointer;
+    display: inline-flex;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    grid-area: menu;
+    justify-self: end;
+    min-height: 44px;
+    align-items: center;
+    padding: 0 12px;
+  }
+  .eirena-app-menu:focus-visible { outline: 3px solid rgba(16,185,129,.3); outline-offset: 2px; }
+  .eirena-app-nav { display: none; overflow: visible; }
+  .eirena-app-nav--open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .eirena-app-nav__link { min-width: 0; white-space: normal; }
+  .eirena-app-account span { display: none; }
+  .eirena-app-main { padding: 24px 16px; }
+}

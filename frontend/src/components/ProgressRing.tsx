@@ -17,7 +17,8 @@ const trackColor = '#edf2ef';
 export function ProgressRing({ percent, color, label, valueText, displayText }: ProgressRingProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const chart = useRef<Chart<'doughnut', number[]> | null>(null);
-  const value = Math.max(0, Math.min(100, percent ?? 0));
+  const hasValue = percent !== null && Number.isFinite(percent);
+  const value = hasValue ? Math.max(0, Math.min(100, percent)) : 0;
 
   useEffect(() => {
     if (!canvas.current) return;
@@ -43,10 +44,10 @@ export function ProgressRing({ percent, color, label, valueText, displayText }: 
   }, [value, color]);
 
   return (
-    <div className="chart-progress-ring" role={percent === null ? undefined : 'progressbar'}
-      aria-label={percent === null ? undefined : label} aria-valuemin={percent === null ? undefined : 0}
-      aria-valuemax={percent === null ? undefined : 100} aria-valuenow={percent === null ? undefined : Math.round(value)}
-      aria-valuetext={percent === null ? undefined : valueText}>
+    <div className="chart-progress-ring" role={hasValue ? 'progressbar' : undefined}
+      aria-label={hasValue ? label : undefined} aria-valuemin={hasValue ? 0 : undefined}
+      aria-valuemax={hasValue ? 100 : undefined} aria-valuenow={hasValue ? Math.round(value) : undefined}
+      aria-valuetext={hasValue ? valueText : undefined}>
       <div className="chart-progress-ring__canvas"><canvas ref={canvas} aria-hidden="true" /></div>
       <strong>{displayText}</strong>
     </div>

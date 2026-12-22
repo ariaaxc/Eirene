@@ -9,12 +9,13 @@ import { PurchaseHistoryPage } from '../pages/PurchaseHistoryPage';
 import { RecipesPage } from '../pages/RecipesPage';
 import { MealPlanPage } from '../pages/MealPlanPage';
 import { DashboardPage } from '../pages/DashboardPage';
+import { PeriodStatisticsPage } from '../pages/PeriodStatisticsPage';
 import { Button } from '../components';
 import './styles.css';
 
 export const ROUTES = {
   home: '/', login: '/login', register: '/register', dashboard: '/dashboard',
-  fridge: '/fridge', recipes: '/recipes', diary: '/diary', analytics: '/analytics', purchaseHistory: '/purchase-history', mealPlan: '/meal-plan',
+  fridge: '/fridge', recipes: '/recipes', diary: '/diary', analytics: '/analytics', purchaseHistory: '/purchase-history', mealPlan: '/meal-plan', statistics: '/statistics', monthlySummary: '/monthly-summary',
 } as const;
 
 const navigation = [
@@ -25,15 +26,19 @@ const navigation = [
   { to: ROUTES.mealPlan, label: 'План питания' },
   { to: ROUTES.purchaseHistory, label: 'История покупок' },
   { to: ROUTES.analytics, label: 'Аналитика' },
+  { to: ROUTES.statistics, label: 'Статистика' },
+  { to: ROUTES.monthlySummary, label: 'Итоги месяца' },
 ] as const;
 
 function AppLayout() {
   const { user, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = React.useState(false);
   return <div className="eirena-app-shell">
     <header className="eirena-app-header">
       <NavLink className="eirena-app-brand" to={ROUTES.dashboard}>Eirene</NavLink>
-      <nav className="eirena-app-nav" aria-label="Основная навигация">
-        {navigation.map(({ to, label }) => <NavLink key={to} to={to} className={({ isActive }) => isActive ? 'eirena-app-nav__link eirena-app-nav__link--active' : 'eirena-app-nav__link'}>{label}</NavLink>)}
+      <button type="button" className="eirena-app-menu" aria-controls="app-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>{menuOpen ? 'Закрыть меню' : 'Меню'}</button>
+      <nav id="app-navigation" className={`eirena-app-nav${menuOpen ? ' eirena-app-nav--open' : ''}`} aria-label="Основная навигация">
+        {navigation.map(({ to, label }) => <NavLink key={to} to={to} onClick={() => setMenuOpen(false)} className={({ isActive }) => isActive ? 'eirena-app-nav__link eirena-app-nav__link--active' : 'eirena-app-nav__link'}>{label}</NavLink>)}
       </nav>
       <div className="eirena-app-account"><span>{user?.email}</span><Button variant="ghost" size="sm" type="button" onClick={() => void logout()}>Выйти</Button></div>
     </header>
@@ -63,6 +68,8 @@ export const router = createBrowserRouter([
       { path: ROUTES.mealPlan, element: <MealPlanPage /> },
       { path: ROUTES.purchaseHistory, element: <PurchaseHistoryPage /> },
       { path: ROUTES.analytics, lazy: async () => ({ Component: (await import('../pages/AnalyticsPage')).AnalyticsPage }) },
+      { path: ROUTES.statistics, element: <PeriodStatisticsPage key="statistics" view="statistics" /> },
+      { path: ROUTES.monthlySummary, element: <PeriodStatisticsPage key="summary" view="summary" /> },
     ] }] },
     { path: '*', element: <Screen title="Страница не найдена" description="Проверьте адрес или вернитесь к обзору." /> },
   ] },

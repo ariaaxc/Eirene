@@ -71,3 +71,7 @@
 
 .analytics__spending-header select { width: auto; }
 .analytics__spending-details { margin-top: 12px; }
+/* Keep chart canvases and scrollable tables inside their grid tracks. */
+.analytics, .period-statistics { grid-template-columns: minmax(0, 1fr); }
+.analytics > *, .period-statistics > *, .analytics__card, .period-statistics__filters { min-width: 0; }
+.analytics__chart canvas, .period-statistics__chart canvas { max-width: 100%; }
