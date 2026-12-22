@@ -1,0 +1,19 @@
+.chart-progress-ring {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: clamp(86px, 12vw, 110px);
+  max-width: 100%;
+}
+
+.chart-progress-ring__canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.chart-progress-ring strong {
+  color: #0f172a;
+  font-size: clamp(15px, 2vw, 19px);
+  z-index: 1;
+}
