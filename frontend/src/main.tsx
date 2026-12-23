@@ -1,10 +1,11 @@
 import React from 'react';
-import ReactDOM from 'react-dom/client';
-import './components/styles.css';
+import { createRoot } from 'react-dom/client';
 import { AppRouter } from './router';
+import { canUsePush, registerPushWorker } from './notifications/serviceWorker';
+import './app.css';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <AppRouter />
-  </React.StrictMode>,
-);
+createRoot(document.getElementById('root')!).render(<React.StrictMode><AppRouter /></React.StrictMode>);
+
+if (canUsePush()) {
+  void registerPushWorker().catch(() => { /* The notification settings will surface registration errors on retry. */ });
+}
