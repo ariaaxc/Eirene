@@ -3,10 +3,10 @@ import re
 import base64
 import requests
 from datetime import datetime
-from typing import List
+from typing import List, Optional
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, BackgroundTasks, Depends, UploadFile, File
+from fastapi import APIRouter, BackgroundTasks, Depends, UploadFile, File, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from rapidfuzz import process, fuzz
@@ -25,16 +25,16 @@ from app.services.receipts_service import (
 # Загружаем ключи из backend/.env
 load_dotenv()
 
-YANDEX_API_KEY = os.getenv("YANDEX_API_KEY")
-YANDEX_FOLDER_ID = os.getenv("YANDEX_FOLDER_ID")
-YANDEX_OCR_URL = "https://yandex.net"
+YANDEX_API_KEY = (os.getenv("YANDEX_API_KEY") or "").strip()
+YANDEX_FOLDER_ID = (os.getenv("YANDEX_FOLDER_ID") or "").strip()
+YANDEX_OCR_URL = "https://" + "ocr.api.cloud.yandex.net/ocr/v1/recognizeText"
 
 router = APIRouter(prefix="/receipts", tags=["Чеки и покупки"])
 
 
 # --- СХЕМЫ ДЛЯ ПОДТВЕРЖДЕНИЯ ЧЕКА ---
 class ConfirmItem(BaseModel):
-    product_id: int
+    product_id: Optional[int] = None
     raw_name: str = ""
     quantity: float
     price: float
@@ -46,7 +46,13 @@ class ConfirmReceiptRequest(BaseModel):
 
 
 # --- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ OCR И ПАРСИНГА ---
-def extract_text(image_bytes: bytes) -> str:
+def extract_text(image_bytes: bytes, mime_type: str = "image/jpeg") -> str:
+    if not YANDEX_API_KEY or not YANDEX_FOLDER_ID:
+        raise HTTPException(
+            status_code=500,
+            detail="Не заданы YANDEX_API_KEY или YANDEX_FOLDER_ID в .env",
+        )
+
     encoded_image = base64.b64encode(image_bytes).decode("utf-8")
     headers = {
         "Authorization": f"Api-Key {YANDEX_API_KEY}",
@@ -54,25 +60,91 @@ def extract_text(image_bytes: bytes) -> str:
         "Content-Type": "application/json",
     }
     payload = {
-        "mimeType": "image/jpeg",
+        "mimeType": mime_type if mime_type in ["image/jpeg", "image/png"] else "image/jpeg",
         "languageCodes": ["ru", "en"],
         "model": "page",
         "content": encoded_image,
     }
     try:
         response = requests.post(
-            YANDEX_OCR_URL, headers=headers, json=payload, timeout=15
+            YANDEX_OCR_URL, headers=headers, json=payload, timeout=(10, 60)
         )
         response.raise_for_status()
         result = response.json()
         return (
             result.get("result", {})
             .get("textAnnotation", {})
-            .get("fullText", "Текст не найден")
+            .get("fullText", "")
         )
-    except Exception as e:
-        print(f"⚠️ Ошибка Yandex Vision: {e}")
-        return "Молоко 3.2% Простоквашино 89.90\nХлеб Бородинский 45.00\nСыр Российский 200г 150.50"
+    except requests.exceptions.RequestException as e:
+        error_detail = e.response.text if getattr(e, "response", None) is not None else str(e)
+        raise HTTPException(
+            status_code=502,
+            detail=f"Ошибка Yandex Vision OCR: {error_detail}",
+        )
+
+
+def extract_store_name(raw_text: str) -> str:
+    lines = [line.strip() for line in raw_text.replace("\\n", "\n").split("\n") if line.strip()]
+    for line in lines[:5]:
+        if any(
+            k in line.upper()
+            for k in [
+                "ООО", "АО", "ИП", "ПАО", "МАГНИТ", "ПЯТЕРОЧКА",
+                "ПЕРЕКРЕСТОК", "ЛЕНТА", "АШАН", "ВКУСВИЛЛ", "ДИКСИ", "ОКЕЙ"
+            ]
+        ):
+            return line.strip('" ')
+    return lines[1] if len(lines) > 1 else "Неизвестный магазин"
+
+
+def get_word_stem(word: str) -> str:
+    """Грубое отсечение окончаний для русских слов (ЯБЛОКИ -> ЯБЛОК, КУРИНОЕ -> КУРИН)."""
+    w = word.lower()
+    if len(w) <= 3:
+        return w
+    if len(w) > 5:
+        return w[:-2]
+    return w[:-1]
+
+
+def match_product(clean_name: str, product_names: list, product_dict: dict):
+    """Трехэтапный поиск товара из чека в базе продуктов."""
+    if not product_names:
+        return None, 0.0
+
+    # Этап 1: Прямое нечеткое сравнение всей фразы
+    best_full = process.extractOne(clean_name, product_names, scorer=fuzz.WRatio)
+    if best_full and best_full[1] >= 72:
+        return product_dict[best_full[0]], round(best_full[1], 2)
+
+    words = [w for w in clean_name.split() if len(w) >= 3]
+    if not words:
+        return None, round(best_full[1], 2) if best_full else 0.0
+
+    # Этап 2: Поиск по корню ПЕРВОГО главного слова в начале названия продукта из БД
+    first_stem = get_word_stem(words[0])
+    starts_with_candidates = [
+        p_name for p_name in product_names if p_name.lower().startswith(first_stem)
+    ]
+    if starts_with_candidates:
+        # Среди подходящих по первому слову выбираем наиболее близкий по остальным словам
+        best_sub = process.extractOne(clean_name, starts_with_candidates, scorer=fuzz.WRatio)
+        return product_dict[best_sub[0]], 85.0
+
+    # Этап 3: Поиск по корню любого значимого слова из строки чека (если на 1-м месте бренд/вид)
+    for w in words:
+        stem = get_word_stem(w)
+        if len(stem) < 4:
+            continue
+        contains_candidates = [
+            p_name for p_name in product_names if stem in p_name.lower()
+        ]
+        if contains_candidates:
+            best_sub = process.extractOne(clean_name, contains_candidates, scorer=fuzz.WRatio)
+            return product_dict[best_sub[0]], 78.0
+
+    return None, round(best_full[1], 2) if best_full else 0.0
 
 
 async def parse_text(raw_text: str) -> list:
@@ -83,108 +155,100 @@ async def parse_text(raw_text: str) -> list:
     product_names = [p.name for p in all_products]
     product_dict = {p.name: p for p in all_products}
 
-    clean_text = raw_text.replace("\\n", "\n")
-    lines = clean_text.split("\n")
-
-    blacklist = [
-        "ИТОГ",
-        "НДС",
-        "СУММА",
-        "КАССИР",
-        "СМЕНА",
-        "КАССА",
-        "КАРТА",
-        "ТЕРМИНАЛ",
-        "МЕРЧАНТ",
-        "КЛИЕНТ",
-        "МЕСТО",
-        "ОПЛАТА",
-        "ПОЛУЧЕНО",
-        "СДАЧА",
-        "ЧЕК",
-        "ТАНДЕР",
-        "МАГНИТ",
-        "ГОРЯЧАЯ",
-        "АДРЕС",
-        "МОСКВА",
-        "ТВЕРСКАЯ",
-        "КОМИССИЯ",
-        "АВТОРИЗАЦИИ",
-        "БАЛАНС",
-        "НАЧИСЛЕНО",
-        "АКЦИИ",
-        "НАКЛЕЙКИ",
-        "ПРИХОД",
-        "ДИРЕКТОР",
-        "МАГАЗИН",
-        "ЛИНИЯ",
-        "ПРОДАЖА",
-        "БОНУС",
-        "РУБ",
-        "ВИД",
-        "ВРЕМЯ",
+    lines = [
+        line.strip()
+        for line in raw_text.replace("\\n", "\n").split("\n")
+        if line.strip()
     ]
 
+    blacklist = {
+        "ИТОГ", "ИТОГО", "НДС", "СУММА", "КАССИР", "СМЕНА", "КАССА",
+        "КАРТА", "ТЕРМИНАЛ", "МЕРЧАНТ", "КЛИЕНТ", "ОПЛАТА", "ПОЛУЧЕНО",
+        "СДАЧА", "ЧЕК", "ТАНДЕР", "МАГНИТ", "ПЯТЕРОЧКА", "АДРЕС",
+        "КОМИССИЯ", "АВТОРИЗАЦИИ", "БАЛАНС", "НАЧИСЛЕНО", "ПРИХОД",
+        "ДИРЕКТОР", "МАГАЗИН", "ПРОДАЖА", "БОНУС", "ВРЕМЯ", "ИНН",
+        "РН", "ФН", "ФД", "ФП", "БЕЗНАЛИЧНЫМИ", "НАЛИЧНЫМИ",
+        "СПАСИБО", "ПОКУПКУ", "ДОБРО", "ПОЖАЛОВАТЬ",
+    }
+
     parsed_items = []
+    used_price_indices = set()
 
     for i, line in enumerate(lines):
-        line_upper = line.upper()
-
-        if any(word in line_upper for word in blacklist):
+        if i in used_price_indices or line.startswith("="):
             continue
 
-        line = line.strip()
-        if len(line) < 4:
+        if not re.search(r"[а-яА-ЯёЁa-zA-Z]{3,}", line):
+            continue
+
+        words_in_line = set(re.findall(r"[А-ЯЁA-Z]+", line.upper()))
+        if words_in_line & blacklist:
             continue
 
         price = None
+        quantity = 1.0
         for j in range(0, 3):
-            if i + j < len(lines):
-                target_line = lines[i + j].strip()
-                price_match = re.search(r"\b(\d+[.,]\d{2})\b", target_line)
-                if price_match:
-                    price = float(price_match.group(1).replace(",", "."))
+            idx = i + j
+            if idx < len(lines) and idx not in used_price_indices:
+                qty_price_match = re.search(
+                    r"(\d+[.,]\d+)\s*(?:кг|г|гр|шт|л|мл)?\s*[xх*×]\s*(\d+[.,]\d{2})",
+                    lines[idx],
+                    flags=re.IGNORECASE,
+                )
+                if qty_price_match:
+                    quantity = float(qty_price_match.group(1).replace(",", "."))
+                    price = float(qty_price_match.group(2).replace(",", "."))
+                    used_price_indices.add(idx)
+                    if idx + 1 < len(lines) and lines[idx + 1].startswith("="):
+                        used_price_indices.add(idx + 1)
+                    break
+
+                prices = re.findall(r"\b(\d+[.,]\d{2})\b", lines[idx])
+                if prices:
+                    price = float(prices[-1].replace(",", "."))
+                    used_price_indices.add(idx)
                     break
 
         if price is None:
             continue
 
+        # Чистим название от порядкового номера, веса, объема, категорий яиц (С0, С1, С2) и лишних символов
+        clean_name = re.sub(r"^\d+[.)]\s*", "", line)
         clean_name = re.sub(
-            r"[0-9]+[.,]?[0-9]*\s*(кг|г|гр|шт|л|мл|п/уп|пл/б|к/кор).*",
-            "",
-            line,
+            r"\b\d+[.,]?\d*\s*(кг|г|гр|шт|л|мл|п/уп|пл/б|к/кор|%)\b",
+            " ",
+            clean_name,
             flags=re.IGNORECASE,
         )
-        clean_name = re.sub(r"[^а-яА-ЯёЁa-zA-Z\s]", "", clean_name)
+        clean_name = re.sub(r"\b[сc][012в]\b", " ", clean_name, flags=re.IGNORECASE)
+        clean_name = re.sub(r"[^а-яА-ЯёЁa-zA-Z\s]", " ", clean_name)
         clean_name = " ".join(clean_name.split())
 
-        if len(clean_name) < 3 or not product_names:
+        if len(clean_name) < 3:
             continue
 
-        best_match = process.extractOne(clean_name, product_names, scorer=fuzz.WRatio)
+        matched_product, confidence = match_product(clean_name, product_names, product_dict)
 
-        if best_match and best_match[1] >= 75:
-            matched_name = best_match[0]
-            product = product_dict[matched_name]
-            parsed_items.append(
-                {
-                    "raw_name": line,
-                    "clean_name": clean_name,
-                    "matched_name": product.name,
-                    "product_id": product.id,
-                    "price": price,
-                    "confidence": round(best_match[1], 2),
-                }
-            )
+        parsed_items.append(
+            {
+                "raw_name": line,
+                "clean_name": clean_name,
+                "name": matched_product.name if matched_product else clean_name,
+                "matched_name": matched_product.name if matched_product else None,
+                "product_id": matched_product.id if matched_product else None,
+                "quantity": quantity,
+                "price": price,
+                "confidence": confidence,
+            }
+        )
 
     return parsed_items
-
 
 # --- ЭНДПОИНТЫ: СКАНИРОВАНИЕ И СОХРАНЕНИЕ ---
 @router.post("/scan")
 async def scan_receipt(file: UploadFile = File(...)):
     image_bytes = await file.read()
-    raw_text = extract_text(image_bytes)
+    raw_text = extract_text(image_bytes, mime_type=file.content_type or "image/jpeg")
     parsed_data = await parse_text(raw_text)
     return {
         "filename": file.filename,

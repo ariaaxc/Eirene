@@ -137,12 +137,14 @@ class VoiceParsedItemOut(BaseModel):
     name: str
     grams: float
     unit: str
+    expiration_date: Optional[date] = None
 
 
 class VoiceParseOut(BaseModel):
     user_id: int
     raw_text: str
     items: list[VoiceParsedItemOut]
+
 
 
 # --- ХОЛОДИЛЬНИК И ПРОДУКТЫ (ЧАСТЬ ПОДРУГИ) ---
@@ -163,6 +165,7 @@ class ProductShort(BaseModel):
 class FridgeItemAdd(BaseModel):
     product_id: int
     quantity: float
+    unit: str = "г"
     added_date: date = date.today()
     expiration_date: Optional[date] = None
 

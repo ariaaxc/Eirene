@@ -33,17 +33,31 @@ async def add_to_fridge(
         if not product:
             raise HTTPException(status_code=404, detail="Продукт не найден в базе")
 
+        unit_multipliers = {"г": 1.0, "кг": 1000.0, "шт": 100.0}
+        final_grams = item.quantity * unit_multipliers.get(item.unit.lower().strip(), 1.0)
+
+        exp_date = item.expiration_date
+        if exp_date is None and product.shelf_life_days:
+            exp_date = item.added_date + timedelta(days=product.shelf_life_days)
+
         new_item = UserFridge(
             user_id=current_user.id,
             product_id=item.product_id,
-            quantity=item.quantity,
+            quantity=final_grams,
             added_date=item.added_date,
-            expiration_date=item.expiration_date,
+            expiration_date=exp_date,
         )
         session.add(new_item)
         await session.commit()
-        await session.refresh(new_item)
-        return new_item
+
+        query = (
+            select(UserFridge)
+            .where(UserFridge.id == new_item.id)
+            .options(selectinload(UserFridge.product))
+        )
+        result = await session.execute(query)
+        return result.scalar_one()
+
 
 
 @router.delete("/{id}")
