@@ -13,13 +13,12 @@ env/
 poetry.lock
 
 # === Alembic (Миграции) ===
-# Логи и временные файлы alembicgit remote remove origin
 alembic.log
 
 # === Node.js & React (Frontend) ===
 node_modules/
-/frontend/dist
-/frontend/build
+frontend/dist/
+frontend/build/
 .eslintcache
 .stylelintcache
 *.local

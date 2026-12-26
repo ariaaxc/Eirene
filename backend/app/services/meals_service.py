@@ -14,5 +14,5 @@ def calculate_total_kbzhu(meals: list) -> dict:
         "calories": total_calories,
         "proteins": total_proteins,
         "fats": total_fats,
-        "carbs": total_carbs
+        "carbs": total_carbs,
     }
