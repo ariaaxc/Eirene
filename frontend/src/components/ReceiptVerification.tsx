@@ -5,8 +5,9 @@ import './receipt-verification.css';
 
 /** Price is per unit, in rubles; quantity may be fractional. */
 export interface ReceiptItem { name: string; product_id: number; price: number; quantity: number; raw_name?: string }
+export type ReceiptDraftItem = Omit<ReceiptItem, 'product_id'> & { product_id: number | null };
 export interface ReceiptVerificationProps {
-  initialItems?: ReceiptItem[];
+  initialItems?: ReceiptDraftItem[];
   onConfirm?: (storeName: string, items: ReceiptItem[]) => void;
   onEdit?: () => void;
   isSubmitting?: boolean;

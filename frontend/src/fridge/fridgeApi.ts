@@ -1,4 +1,5 @@
 import { api } from '../api';
+import type { ProductUnit } from './units';
 
 export interface FridgeProduct { id: number; name: string; quantity: number; unit: string; expires_at?: string | null }
 export interface FridgeData { products: FridgeProduct[]; total_weight?: number; fill_percentage?: number }
@@ -16,5 +17,7 @@ export async function getFridge(signal?: AbortSignal): Promise<FridgeData> {
     return { products };
   }
 }
-export interface AddFridgeProduct { product_id: number; quantity: number; expiration_date?: string }
+export interface AddFridgeProduct { product_id: number; quantity: number; unit: ProductUnit; expiration_date?: string }
 export async function addFridgeProduct(product: AddFridgeProduct): Promise<void> { await api.post('/fridge', product); }
+export async function deleteFridgeProduct(id: number): Promise<void> { await api.delete(`/fridge/${id}`); }
+export async function clearFridge(): Promise<void> { await api.delete('/fridge'); }

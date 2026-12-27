@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Button, ReceiptUpload, ReceiptVerification, type ReceiptItem } from '../components';
-import { getFridge, type FridgeData, type FridgeProduct } from '../fridge/fridgeApi';
+import { clearFridge, deleteFridgeProduct, getFridge, type FridgeData, type FridgeProduct } from '../fridge/fridgeApi';
 import { getFreshness } from '../fridge/freshness';
 import { AddFridgeProduct } from './AddFridgeProduct';
 import { confirmReceipt, scanReceipt, syncReceiptToFridge } from '../api/receipt';
+import type { ReceiptDraftItem } from '../components/ReceiptVerification';
 import './fridge.css';
 
 const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
@@ -24,12 +25,13 @@ function CapacityCard({ data }: { data: FridgeData }) {
   </section>;
 }
 
-function ProductCard({ product }: { product: FridgeProduct }) {
+function ProductCard({ product, disabled, onDelete }: { product: FridgeProduct; disabled: boolean; onDelete: (id: number) => void }) {
   const freshness = getFreshness(product.expires_at);
   const details = [validNumber(product.quantity) ? `${number.format(product.quantity)} ${product.unit}` : null].filter(Boolean);
   return <article className={`fridge-product fridge-product--${freshness.kind}`}>
     <div className="fridge-product__top"><div className="fridge-product__name"><span className="fridge-dot" aria-hidden="true" /><h3>{product.name}</h3></div><span className={`fridge-badge fridge-badge--${freshness.kind}`}>{freshness.label}</span></div>
     <div className="fridge-product__details"><span>{details.length ? details.join(' · ') : 'Количество не указано'}</span><span>{freshness.dateLabel ? `Годен до ${freshness.dateLabel}` : 'Дата не указана'}</span></div>
+    <div className="fridge-product__actions"><Button type="button" variant="danger" size="sm" disabled={disabled} aria-label={`Удалить ${product.name}`} onClick={() => onDelete(product.id)}>Удалить</Button></div>
   </article>;
 }
 
@@ -37,6 +39,9 @@ export function FridgePage() {
   const [data, setData] = useState<FridgeData | null>(null);
   const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading');
   const [attempt, setAttempt] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const deletePending = useRef(false);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
@@ -46,19 +51,37 @@ export function FridgePage() {
   const [receiptError, setReceiptError] = useState('');
   const [scanStatus, setScanStatus] = useState<'idle' | 'scanning' | 'done' | 'error'>('idle');
   const [scanError, setScanError] = useState('');
-  const [scannedItems, setScannedItems] = useState<ReceiptItem[]>([]);
+  const [scannedItems, setScannedItems] = useState<ReceiptDraftItem[]>([]);
   const [receiptId, setReceiptId] = useState<number | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'sending' | 'sent' | 'unknown'>('idle');
   const receiptPending = useRef(false);
   const scanPending = useRef(false);
   const syncPending = useRef(false);
+  const handleDelete = async (id?: number) => {
+    if (deletePending.current) return;
+    if (id === undefined && !window.confirm('Удалить все продукты из холодильника?')) return;
+    deletePending.current = true; setDeleting(true); setDeleteError('');
+    try {
+      if (id === undefined) await clearFridge();
+      else await deleteFridgeProduct(id);
+    } catch {
+      setDeleteError('Не удалось удалить продукты. Проверьте соединение и попробуйте снова.');
+      deletePending.current = false; setDeleting(false); return;
+    }
+    try {
+      const result = await getFridge();
+      setData(result);
+    } catch {
+      setState('error');
+    } finally { deletePending.current = false; setDeleting(false); }
+  };
   const handleScan = async () => {
     if (!receiptFile || scanPending.current) return;
     if (receiptFile.type !== 'image/jpeg') { setScanError('Для распознавания выберите фото в формате JPG. Другие файлы можно заполнить вручную.'); return; }
     scanPending.current = true; setScanStatus('scanning'); setScanError('');
     try {
       const parsed = await scanReceipt(receiptFile);
-      setScannedItems(parsed.map(item => ({ name: item.matched_name, raw_name: item.raw_name, product_id: item.product_id, price: item.price, quantity: 1 })));
+      setScannedItems(parsed.map(item => ({ name: item.matched_name || item.name || item.clean_name || item.raw_name, raw_name: item.raw_name, product_id: item.product_id, price: item.price, quantity: item.quantity })));
       setReceiptVersion(value => value + 1); setScanStatus('done');
     } catch { setScanStatus('error'); setScanError('Не удалось распознать чек. Попробуйте ещё раз или заполните список вручную.'); }
     finally { scanPending.current = false; }
@@ -115,9 +138,10 @@ export function FridgePage() {
         <div className="fridge-counter fridge-counter--soon"><span>Скоро истекает</span><strong>{counts.soon}</strong><small>сегодня – 2 дня</small></div>
         <div className="fridge-counter fridge-counter--expired"><span>Просрочены</span><strong>{counts.expired}</strong><small>срок уже истёк</small></div>
       </div>
-      <section className="fridge-products" aria-labelledby="products-heading"><div className="fridge-products__heading"><div><p className="fridge-kicker">ВАШИ ЗАПАСЫ</p><h2 id="products-heading">Продукты на полках</h2></div><span className="fridge-products__count">{data.products.length} шт.</span></div>
+      <section className="fridge-products" aria-labelledby="products-heading"><div className="fridge-products__heading"><div><p className="fridge-kicker">ВАШИ ЗАПАСЫ</p><h2 id="products-heading">Продукты на полках</h2></div><div className="fridge-products__actions"><span className="fridge-products__count">{data.products.length} шт.</span>{data.products.length > 0 && <Button type="button" variant="danger" size="sm" disabled={deleting} onClick={() => void handleDelete()}>Очистить всё</Button>}</div></div>
+        {deleteError && <p className="fridge-delete-error" role="alert">{deleteError}</p>}
         {counts.unknown > 0 && <p className="fridge-unknown">Без даты срока годности: {counts.unknown}</p>}
-        {data.products.length ? <div className="fridge-products__list">{data.products.map(product => <ProductCard key={product.id} product={product} />)}</div> : <div className="fridge-empty"><span aria-hidden="true">◌</span><h3>Здесь пока пусто</h3><p>Когда в холодильнике появятся продукты, они отобразятся здесь.</p></div>}
+        {data.products.length ? <div className="fridge-products__list">{data.products.map(product => <ProductCard key={product.id} product={product} disabled={deleting} onDelete={id => void handleDelete(id)} />)}</div> : <div className="fridge-empty"><span aria-hidden="true">◌</span><h3>Здесь пока пусто</h3><p>Когда в холодильнике появятся продукты, они отобразятся здесь.</p></div>}
       </section>
     </>}
   </div>;

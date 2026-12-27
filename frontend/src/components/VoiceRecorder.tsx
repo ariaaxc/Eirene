@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Button } from './ui-kit';
-import { parseVoice, type VoiceParsedItem, type VoiceParseResponse } from '../api/voice';
+import { confirmVoice, parseVoice, type VoiceParsedItem, type VoiceParseResponse } from '../api/voice';
+import { useNavigate } from 'react-router-dom';
+import { productUnit } from '../fridge/units';
 import { VoiceVerificationModal } from './VoiceVerificationModal';
 import './voice-recorder.css';
 
@@ -40,6 +42,7 @@ function errorMessage(code: string): string {
 function joinText(...parts: string[]): string { return parts.map(part => part.trim()).filter(Boolean).join(' '); }
 
 export function VoiceRecorder() {
+  const navigate = useNavigate();
   const constructor = (window as SpeechWindow).SpeechRecognition || (window as SpeechWindow).webkitSpeechRecognition;
   const supported = Boolean(constructor);
   const [state, setState] = useState<RecorderState>('idle');
@@ -51,6 +54,9 @@ export function VoiceRecorder() {
   const [parsed, setParsed] = useState<VoiceParseResponse | null>(null);
   const [reviewed, setReviewed] = useState<VoiceParsedItem[] | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState('');
+  const confirmPending = useRef(false);
   const recognitionRef = useRef<BrowserRecognition | null>(null);
   const parseControllerRef = useRef<AbortController | null>(null);
   const textRef = useRef('');
@@ -114,6 +120,18 @@ export function VoiceRecorder() {
       setParseState('error');
     } finally { if (parseControllerRef.current === controller) parseControllerRef.current = null; }
   };
+  const confirm = async (items: VoiceParsedItem[]) => {
+    if (confirmPending.current) return;
+    confirmPending.current = true; setConfirming(true); setConfirmError('');
+    try {
+      await confirmVoice(items);
+      setReviewOpen(false);
+      navigate('/fridge');
+    } catch (err) {
+      const detail: unknown = axios.isAxiosError(err) ? err.response?.data?.detail : undefined;
+      setConfirmError(typeof detail === 'string' ? detail : 'Не удалось подтвердить добавление. Проверьте холодильник перед повторной попыткой.');
+    } finally { confirmPending.current = false; setConfirming(false); }
+  };
 
   return <section className="voice-recorder" aria-labelledby="voice-recorder-title">
     <div className="voice-recorder__heading"><div><p className="voice-recorder__eyebrow">ГОЛОСОВОЙ ВВОД</p><h2 id="voice-recorder-title">Расскажите о продуктах</h2><p>Нажмите на микрофон и говорите — текст появится ниже.</p></div><span className="voice-recorder__decoration" aria-hidden="true">✳</span></div>
@@ -126,7 +144,7 @@ export function VoiceRecorder() {
       {interim && state === 'idle' && <p className="voice-recorder__note">На сервер отправляется только текст в поле выше. Неподтверждённые слова можно добавить туда вручную.</p>}
       <div className="voice-recorder__submit"><Button type="button" loading={parseState === 'loading'} disabled={state !== 'idle' || !text.trim()} onClick={submit}>Распознать продукты</Button></div>
       {parseError && <p className="voice-recorder__error" role="alert">{parseError}</p>}
-      {parseState === 'ready' && parsed && <section className="voice-recorder__results" aria-labelledby="voice-results-title"><h3 id="voice-results-title">Результат разбора</h3>{(reviewed ?? parsed.items).length ? <><ul>{(reviewed ?? parsed.items).map((item, index) => <li key={`${item.product_id}-${index}`}><strong>{item.name}</strong><span>{new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(item.grams)} г</span></li>)}</ul><p>{reviewed ? 'Проверено локально. Продукты ещё не добавлены в дневник.' : 'Проверьте названия и количество: сервер может определить их приблизительно.'}</p><Button type="button" variant="secondary" size="sm" onClick={() => setReviewOpen(true)}>Проверить продукты</Button></> : <p>Подходящие продукты не найдены. Попробуйте изменить текст.</p>}</section>}
-      {reviewOpen && parsed && <VoiceVerificationModal items={reviewed ?? parsed.items} onClose={() => setReviewOpen(false)} onConfirm={items => { setReviewed(items); setReviewOpen(false); }} />}
+      {parseState === 'ready' && parsed && <section className="voice-recorder__results" aria-labelledby="voice-results-title"><h3 id="voice-results-title">Результат разбора</h3>{(reviewed ?? parsed.items).length ? <><ul>{(reviewed ?? parsed.items).map((item, index) => <li key={`${item.product_id}-${index}`}><strong>{item.name}</strong><span>{new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(item.grams)} {productUnit(item.unit)}</span></li>)}</ul><p>Проверьте названия и количество: сервер может определить их приблизительно.</p><Button type="button" variant="secondary" size="sm" onClick={() => setReviewOpen(true)}>Проверить продукты</Button></> : <p>Подходящие продукты не найдены. Попробуйте изменить текст.</p>}</section>}
+      {reviewOpen && parsed && <VoiceVerificationModal items={reviewed ?? parsed.items} isSubmitting={confirming} submitError={confirmError} onClose={() => { setReviewOpen(false); setConfirmError(''); }} onConfirm={confirm} />}
   </section>;
 }
