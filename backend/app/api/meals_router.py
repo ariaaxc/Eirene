@@ -72,3 +72,19 @@ async def get_daily_meals(current_user: User = Depends(get_current_user)):
             "carbs": round(sum(i.total_carbs for i in items), 1),
         }
         return {"meals": items, "summary_kbzhu": summary}
+
+@router.delete("/{meal_id}")
+async def delete_meal(
+    meal_id: int, current_user: User = Depends(get_current_user)
+):
+    async with session_factory() as session:
+        query = delete(MealLog).where(
+            MealLog.id == meal_id,
+            MealLog.user_id == current_user.id,
+        )
+        result = await session.execute(query)
+        await session.commit()
+        if result.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Запись не найдена")
+        return {"status": "success", "message": "Запись удалена"}
+

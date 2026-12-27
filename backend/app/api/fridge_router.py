@@ -1,8 +1,9 @@
 from datetime import date, timedelta
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
+from sqlalchemy import select, func, delete
+
 
 from app.api.auth_router import get_current_user
 from app.core.database import session_factory
@@ -101,3 +102,34 @@ async def get_expiring_products(current_user: User = Depends(get_current_user)):
         )
         result = await session.execute(query)
         return result.scalars().all()
+
+@router.delete("")
+async def clear_fridge(current_user: User = Depends(get_current_user)):
+    """Удаляет абсолютно все продукты из холодильника текущего пользователя."""
+    async with session_factory() as session:
+        query = delete(UserFridge).where(UserFridge.user_id == current_user.id)
+        result = await session.execute(query)
+        await session.commit()
+        return {
+            "status": "success",
+            "message": "Холодильник полностью очищен",
+            "deleted_count": result.rowcount,
+        }
+
+
+@router.delete("/expired/all")
+async def delete_expired_products(current_user: User = Depends(get_current_user)):
+    """Удаляет только просроченные продукты (где expiration_date < сегодня)."""
+    async with session_factory() as session:
+        query = delete(UserFridge).where(
+            UserFridge.user_id == current_user.id,
+            UserFridge.expiration_date.is_not(None),
+            UserFridge.expiration_date < date.today(),
+        )
+        result = await session.execute(query)
+        await session.commit()
+        return {
+            "status": "success",
+            "message": "Просроченные продукты удалены",
+            "deleted_count": result.rowcount,
+        }

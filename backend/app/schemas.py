@@ -34,15 +34,18 @@ class TokenData(BaseModel):
 
 class RecipeIngredientOut(BaseModel):
     product_id: int
+    name: str
     quantity: float
-
 
 class RecipeOut(BaseModel):
     id: int
     name: str
     instructions: str
-    calories: float | None = None
+    calories: Optional[float] = None
     ingredients: list[RecipeIngredientOut] = []
+
+    class Config:
+        from_attributes = True
 
 
 class WhatToCookOut(BaseModel):

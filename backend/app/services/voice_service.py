@@ -315,21 +315,25 @@ def find_best_product(query: str, products: list, norm_product_map: dict):
         return norm_product_map[norm_query]
 
     all_norm_names = list(norm_product_map.keys())
+    words = [w for w in norm_query.split() if len(w) >= 3]
+
+    if words:
+        first_stem = get_word_stem(words[0])[:4]
+        starts_candidates = [
+            n_name for n_name in all_norm_names if n_name.strip().startswith(first_stem)
+        ]
+        if starts_candidates:
+            if len(words) == 1:
+                best_name = min(starts_candidates, key=len)
+                return norm_product_map[best_name]
+            best_sub = process.extractOne(norm_query, starts_candidates, scorer=fuzz.WRatio)
+            return norm_product_map[best_sub[0]]
 
     best_full = process.extractOne(norm_query, all_norm_names, scorer=fuzz.WRatio)
     if best_full and best_full[1] >= 75:
         return norm_product_map[best_full[0]]
 
-    words = [w for w in norm_query.split() if len(w) >= 3]
     if words:
-        first_stem = get_word_stem(words[0])
-        starts_candidates = [
-            n_name for n_name in all_norm_names if n_name.startswith(first_stem)
-        ]
-        if starts_candidates:
-            best_sub = process.extractOne(norm_query, starts_candidates, scorer=fuzz.WRatio)
-            return norm_product_map[best_sub[0]]
-
         for w in words:
             stem = get_word_stem(w)
             if len(stem) < 4:
@@ -342,7 +346,6 @@ def find_best_product(query: str, products: list, norm_product_map: dict):
                 return norm_product_map[best_sub[0]]
 
     return None
-
 
 async def parse_voice_text(user_id: int, text: str) -> VoiceParseOut:
     items: List[VoiceParsedItemOut] = []
@@ -359,7 +362,7 @@ async def parse_voice_text(user_id: int, text: str) -> VoiceParseOut:
         if norm_name and norm_name not in norm_product_map:
             norm_product_map[norm_name] = p
 
-    segments = split_into_segments(text)
+    segments = tokenize_and_split_without_commas(text, norm_product_map)
 
     for segment in segments:
         amount, unit_label, product_query, spoken_exp_date = (
@@ -423,3 +426,77 @@ async def save_voice_items_to_fridge(user_id: int, items: list) -> int:
 
         await session.commit()
     return saved_count
+
+def tokenize_and_split_without_commas(text: str, norm_product_map: dict) -> List[str]:
+    prepared = re.sub(
+        r"\s+(?:и|а\s+также|а\s+ещ[её]|ещ[её]|плюс|потом|затем)\s+",
+        " | ",
+        text.lower(),
+    )
+    prepared = re.sub(r"[,;.\n]+", " | ", prepared)
+
+    raw_chunks = [c.strip() for c in prepared.split("|") if c.strip()]
+    final_segments = []
+
+    product_stems = set()
+    for norm_name in norm_product_map.keys():
+        first_w = norm_name.split()[0] if norm_name.split() else ""
+        if len(first_w) >= 3:
+            product_stems.add(get_word_stem(first_w))
+
+    number_triggers = set(WORD_NUMBERS.keys())
+
+    for chunk in raw_chunks:
+        words = chunk.split()
+        if not words:
+            continue
+
+        current_tokens = []
+        has_product_in_current = False
+        has_number_in_current = False
+
+        i = 0
+        while i < len(words):
+            w = words[i]
+            clean_w = re.sub(r"[^а-яёa-z0-9.,/-]", "", w)
+            norm_w = normalize_word(re.sub(r"[^а-яёa-z]", "", clean_w))
+            stem_w = get_word_stem(norm_w) if len(norm_w) >= 3 else ""
+
+            is_date_context = (
+                i > 0 and normalize_word(re.sub(r"[^а-яё]", "", words[i - 1])) in {"до", "на", "через"}
+            )
+
+            is_number_start = (
+                not is_date_context
+                and (bool(re.match(r"^\d+(?:[.,]\d+)?$", clean_w)) or clean_w in number_triggers)
+            )
+
+            is_product_word = (
+                len(stem_w) >= 3
+                and stem_w in product_stems
+                and norm_w not in STOP_WORDS
+                and clean_w not in number_triggers
+                and norm_w not in UNIT_NORMALIZE_MAP
+                and norm_w not in MONTHS_MAP
+            )
+
+            if (has_product_in_current and is_product_word) or (
+                has_product_in_current and has_number_in_current and is_number_start
+            ):
+                final_segments.append(" ".join(current_tokens))
+                current_tokens = [w]
+                has_product_in_current = is_product_word
+                has_number_in_current = is_number_start
+            else:
+                current_tokens.append(w)
+                if is_product_word:
+                    has_product_in_current = True
+                if is_number_start:
+                    has_number_in_current = True
+
+            i += 1
+
+        if current_tokens:
+            final_segments.append(" ".join(current_tokens))
+
+    return final_segments

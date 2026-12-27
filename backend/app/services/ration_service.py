@@ -7,9 +7,10 @@ from app.models import MealLog, Product, Recipe
 
 async def build_greedy_ration(user_id: int, target_calories: float):
     async with session_factory() as session:
-        # 1. Считаем, сколько калорий юзер уже наел за сегодня
+        # 1. Считаем, сколько калорий юзер уже наел за сегодня (явно задаем select_from(MealLog))
         eaten_query = (
             select(func.sum(Product.calories * (MealLog.quantity / 100.0)))
+            .select_from(MealLog)
             .join(Product, MealLog.product_id == Product.id)
             .where(
                 MealLog.user_id == user_id, func.date(MealLog.eaten_at) == date.today()
