@@ -32,15 +32,17 @@ describe('холодильник и каталог продуктов', () => {
     await user.click(screen.getByRole('button', { name: '+ Добавить продукт' }));
     await user.type(screen.getByRole('combobox', { name: /Продукт/ }), 'Моло');
     await user.click(await screen.findByRole('option', { name: 'Молоко' }));
-    const amount = screen.getByLabelText(/Количество, г/);
+    const amount = screen.getByLabelText(/Количество/);
     await user.clear(amount);
     await user.type(amount, '250');
+    expect(screen.getByLabelText('Единица измерения')).toHaveValue('г');
+    await user.selectOptions(screen.getByLabelText('Единица измерения'), 'кг');
     await user.type(screen.getByLabelText('Годен до'), '2027-01-01');
     await user.click(screen.getByRole('button', { name: /^Добавить продукт$/ }));
     expect(await screen.findByText('Продукт добавлен.')).toBeInTheDocument();
     const shelves = await screen.findByRole('region', { name: 'Продукты на полках' });
     expect(await within(shelves).findByRole('heading', { name: 'Молоко' })).toBeInTheDocument();
-    expect(submitted).toEqual({ product_id: 7, quantity: 250, expiration_date: '2027-01-01' });
+    expect(submitted).toEqual({ product_id: 7, quantity: 250, unit: 'кг', expiration_date: '2027-01-01' });
     expect(queries).toContain('Моло');
   });
 
@@ -62,4 +64,5 @@ describe('холодильник и каталог продуктов', () => {
     expect(attempts).toBe(2);
   });
 });
+
 

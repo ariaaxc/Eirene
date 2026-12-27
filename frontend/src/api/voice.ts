@@ -1,7 +1,11 @@
 import { api } from './client';
 
-export interface VoiceParsedItem { product_id: number; name: string; grams: number; unit: string }
+export interface VoiceParsedItem { product_id: number; name: string; grams: number; unit: string; expiration_date?: string | null }
 export interface VoiceParseResponse { user_id: number; raw_text: string; items: VoiceParsedItem[] }
+
+export async function confirmVoice(items: VoiceParsedItem[]): Promise<void> {
+  await api.post('/voice/confirm', { items });
+}
 
 export async function parseVoice(text: string, signal?: AbortSignal): Promise<VoiceParseResponse> {
   const { data } = await api.post<unknown>('/voice/parse', { text }, { signal });
