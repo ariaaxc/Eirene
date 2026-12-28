@@ -1,0 +1,86 @@
+﻿:root {
+  --eirena-brand-50: #ecfdf5;
+  --eirena-brand-100: #d1fae5;
+  --eirena-brand-500: #10b981;
+  --eirena-brand-600: #059669;
+  --eirena-brand-700: #047857;
+  --eirena-ink: #0f172a;
+  --eirena-muted: #64748b;
+  --eirena-border: #e2e8f0;
+  --eirena-surface: #ffffff;
+  --eirena-canvas: #f8fafc;
+  --eirena-danger: #dc2626;
+  --eirena-warning: #d97706;
+  --eirena-radius-sm: 8px;
+  --eirena-radius-md: 12px;
+  --eirena-radius-lg: 16px;
+  --eirena-shadow-sm: 0 2px 8px rgba(15, 23, 42, .06);
+  --eirena-shadow-md: 0 8px 24px rgba(15, 23, 42, .1);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.eirena-button { align-items: center; border: 0; border-radius: var(--eirena-radius-sm); cursor: pointer; display: inline-flex; font: inherit; font-size: 14px; font-weight: 650; gap: 8px; justify-content: center; min-height: 40px; padding: 0 16px; transition: background-color .16s ease, box-shadow .16s ease, color .16s ease, transform .16s ease; }
+.eirena-button:focus-visible, .eirena-input:focus-visible, .eirena-select:focus-visible, .eirena-checkbox:focus-visible { outline: 3px solid rgba(16, 185, 129, .3); outline-offset: 2px; }
+.eirena-button:active:not(:disabled) { transform: translateY(1px); }
+.eirena-button:disabled { cursor: not-allowed; opacity: .55; }
+.eirena-button--primary { background: var(--eirena-brand-600); color: white; box-shadow: 0 2px 4px rgba(5, 150, 105, .2); }
+.eirena-button--primary:hover:not(:disabled) { background: var(--eirena-brand-700); }
+.eirena-button--secondary { background: var(--eirena-brand-50); color: var(--eirena-brand-700); }
+.eirena-button--secondary:hover:not(:disabled) { background: var(--eirena-brand-100); }
+.eirena-button--ghost { background: transparent; color: var(--eirena-muted); }
+.eirena-button--ghost:hover:not(:disabled) { background: #f1f5f9; color: var(--eirena-ink); }
+.eirena-button--danger { background: #fef2f2; color: var(--eirena-danger); }
+.eirena-button--danger:hover:not(:disabled) { background: #fee2e2; }
+.eirena-button--sm { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.eirena-button--lg { min-height: 48px; padding: 0 20px; font-size: 15px; }
+.eirena-button--icon { min-width: 40px; padding: 0; }
+.eirena-button--full { width: 100%; }
+.eirena-button__spinner { animation: eirena-spin .8s linear infinite; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; height: 15px; width: 15px; }
+@keyframes eirena-spin { to { transform: rotate(360deg); } }
+
+.eirena-field { display: grid; gap: 6px; }
+.eirena-field__label { color: var(--eirena-ink); font-size: 13px; font-weight: 650; }
+.eirena-field__required { color: var(--eirena-danger); margin-left: 3px; }
+.eirena-input-wrap { align-items: center; display: flex; position: relative; }
+.eirena-input { background: var(--eirena-surface); border: 1px solid var(--eirena-border); border-radius: var(--eirena-radius-sm); box-sizing: border-box; color: var(--eirena-ink); font: inherit; font-size: 14px; height: 42px; padding: 0 12px; width: 100%; }
+.eirena-input::placeholder { color: #94a3b8; }
+.eirena-input:hover:not(:disabled) { border-color: #cbd5e1; }
+.eirena-input:disabled { background: #f8fafc; cursor: not-allowed; }
+.eirena-input--with-start { padding-left: 38px; }
+.eirena-input--with-end { padding-right: 38px; }
+.eirena-input--error { border-color: #fca5a5; }
+.eirena-input__affix { align-items: center; color: #94a3b8; display: flex; height: 100%; pointer-events: none; position: absolute; }
+.eirena-input__affix--start { left: 12px; }
+.eirena-input__affix--end { right: 12px; }
+.eirena-field__hint { color: var(--eirena-muted); font-size: 12px; }
+.eirena-field__error { color: var(--eirena-danger); font-size: 12px; }
+
+.eirena-card { background: var(--eirena-surface); border: 1px solid var(--eirena-border); border-radius: var(--eirena-radius-lg); box-shadow: var(--eirena-shadow-sm); }
+.eirena-product-card { display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+.eirena-product-card__image { aspect-ratio: 16 / 10; background: linear-gradient(135deg, var(--eirena-brand-100), #f0fdf4); display: block; object-fit: cover; width: 100%; }
+.eirena-product-card__body { display: grid; gap: 10px; padding: 14px; }
+.eirena-product-card__title { color: var(--eirena-ink); font-size: 15px; font-weight: 700; line-height: 1.3; margin: 0; }
+.eirena-product-card__meta { color: var(--eirena-muted); font-size: 12px; }
+.eirena-product-card__footer { align-items: end; display: flex; gap: 10px; justify-content: space-between; }
+.eirena-product-card__price { color: var(--eirena-brand-700); font-size: 17px; font-weight: 750; }
+.eirena-product-card__unit { color: var(--eirena-muted); font-size: 12px; font-weight: 400; }
+.eirena-product-card__actions { display: flex; gap: 6px; }
+.eirena-product-card__badge { background: var(--eirena-brand-50); border-radius: 999px; color: var(--eirena-brand-700); font-size: 11px; font-weight: 700; padding: 4px 8px; width: fit-content; }
+.eirena-stepper { align-items: center; display: inline-flex; gap: 8px; }
+.eirena-stepper__value { color: var(--eirena-ink); font-size: 13px; min-width: 18px; text-align: center; }
+
+.eirena-table-wrap { border: 1px solid var(--eirena-border); border-radius: var(--eirena-radius-md); overflow-x: auto; }
+.eirena-table { border-collapse: collapse; color: var(--eirena-ink); font-size: 13px; min-width: 100%; }
+.eirena-table th { background: #f8fafc; color: var(--eirena-muted); font-size: 11px; font-weight: 750; letter-spacing: .03em; text-align: left; text-transform: uppercase; }
+.eirena-table th, .eirena-table td { border-bottom: 1px solid var(--eirena-border); padding: 12px 14px; white-space: nowrap; }
+.eirena-table tbody tr:last-child td { border-bottom: 0; }
+.eirena-table tbody tr:hover { background: #f8fafc; }
+.eirena-table__empty { color: var(--eirena-muted); padding: 28px 14px; text-align: center; }
+.eirena-table__sort { align-items: center; background: transparent; border: 0; color: inherit; cursor: pointer; display: inline-flex; font: inherit; gap: 5px; padding: 0; }
+.eirena-table__sort-icon { color: var(--eirena-brand-600); font-size: 12px; }
+.eirena-checkbox { accent-color: var(--eirena-brand-600); height: 16px; width: 16px; }
+.eirena-sr-only { height: 1px; margin: -1px; overflow: hidden; position: absolute; width: 1px; clip: rect(0, 0, 0, 0); }
+.eirena-card--padding-none { padding: 0; }
+.eirena-card--padding-sm { padding: 10px; }
+.eirena-card--padding-md { padding: 16px; }
+.eirena-card--padding-lg { padding: 24px; }

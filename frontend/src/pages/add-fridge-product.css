@@ -1,0 +1,19 @@
+.add-fridge { background: #fff; border: 1px solid #ccebdd; border-radius: 20px; box-shadow: 0 8px 28px rgba(15, 65, 46, .06); margin-bottom: 20px; padding: clamp(20px, 4vw, 28px); }
+.add-fridge__heading h2 { color: #0f172a; font-size: 20px; letter-spacing: -.02em; margin: 7px 0; }
+.add-fridge__heading > div > p:last-child { color: #64748b; font-size: 13px; line-height: 1.5; margin: 0; }
+.add-fridge__form { display: grid; gap: 17px; margin-top: 23px; }
+.add-fridge__row { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+.add-fridge__autocomplete { position: relative; }
+.add-fridge__dropdown { background: #fff; border: 1px solid #dce6e2; border-radius: 10px; box-shadow: 0 10px 25px rgba(15, 23, 42, .12); left: 0; max-height: 230px; overflow: auto; position: absolute; right: 0; top: calc(100% + 5px); z-index: 5; }
+.add-fridge__list { list-style: none; margin: 0; padding: 5px; }
+.add-fridge__option { border-radius: 6px; color: #1e293b; cursor: pointer; font-size: 14px; padding: 10px; }
+.add-fridge__option:hover, .add-fridge__option--active { background: #ecfdf5; color: #047857; }
+.add-fridge__no-results { color: #64748b; font-size: 13px; margin: 0; padding: 15px; }
+.add-fridge__catalogue-error { color: #b91c1c; font-size: 12px; }
+.add-fridge__catalogue-error button { background: none; border: 0; color: #047857; cursor: pointer; font: inherit; font-weight: 700; padding: 0; text-decoration: underline; }
+.add-fridge__select { appearance: auto; }
+.add-fridge__error { background: #fef2f2; border-radius: 8px; color: #b91c1c; font-size: 13px; margin: 0; padding: 10px 12px; }
+.add-fridge__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fridge-heading__actions { align-items: center; display: flex; gap: 12px; }
+.fridge-notice { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; color: #047857; font-size: 13px; margin-bottom: 16px; padding: 12px 16px; }
+@media (max-width: 560px) { .fridge-heading { align-items: flex-start; gap: 14px; flex-direction: column; } .fridge-heading__mark { display: none; } .add-fridge__row { grid-template-columns: 1fr 1fr; } }

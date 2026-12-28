@@ -1,0 +1,23 @@
+.period-statistics { display: grid; gap: 18px; margin: 0 auto; max-width: 900px; }
+.period-statistics h1 { color: #0f172a; font-size: clamp(28px, 5vw, 38px); letter-spacing: -.04em; margin: 0 0 8px; }
+.period-statistics h2 { color: #0f172a; font-size: 18px; margin: 0 0 16px; }
+.period-statistics p { color: #64748b; font-size: 14px; line-height: 1.5; margin: 0 0 12px; }
+.period-statistics__filters { align-items: end; display: flex; flex-wrap: wrap; gap: 14px; }
+.period-statistics__choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.period-statistics__filters label { color: #334155; display: grid; font-size: 12px; font-weight: 650; gap: 6px; }
+.period-statistics__filters p { flex-basis: 100%; margin: 0; }
+.period-statistics__metrics { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.period-statistics__metrics > div { display: grid; gap: 8px; min-width: 0; }
+.period-statistics__metrics span { color: #64748b; font-size: 12px; }
+.period-statistics__metrics strong { color: #047857; font-size: clamp(18px, 3vw, 25px); overflow-wrap: anywhere; }
+.period-statistics__chart { height: clamp(210px, 35vw, 300px); margin-bottom: 14px; position: relative; }
+.period-statistics summary { cursor: pointer; font-weight: 650; }
+.period-statistics__table { overflow-x: auto; }
+.period-statistics table { border-collapse: collapse; font-size: 13px; margin-top: 10px; width: 100%; }
+.period-statistics th, .period-statistics td { border-bottom: 1px solid #e2e8f0; padding: 8px; text-align: left; }
+.period-statistics .period-statistics__hint { font-size: 12px; margin: 12px 0 0; }
+@media (max-width: 600px) { .period-statistics__metrics { grid-template-columns: 1fr; } }
+.period-statistics { grid-template-columns: minmax(0, 1fr); }
+.period-statistics > *, .period-statistics__filters, .period-statistics__filters label { min-width: 0; }
+.period-statistics__filters input { max-width: 100%; }
+.period-statistics__chart canvas { max-width: 100%; }
