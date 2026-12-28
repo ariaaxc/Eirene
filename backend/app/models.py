@@ -63,8 +63,10 @@ class UserFridge(Base):
     product_id: Mapped[int] = mapped_column(
         ForeignKey("products.id", ondelete="CASCADE"), nullable=False
     )
-    quantity: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    unit: Mapped[str] = mapped_column(String(10), default="г", nullable=False)
     added_date: Mapped[date] = mapped_column(Date, default=date.today, nullable=False)
+
     # Добавлено для роутера холодильника подруги
     expiration_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     price: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)

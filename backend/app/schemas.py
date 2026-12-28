@@ -64,7 +64,9 @@ class WhatToCookOut(BaseModel):
 class MealLogCreate(BaseModel):
     product_id: int
     quantity: float
-    meal_type: str  # breakfast, lunch, dinner, snack
+    unit: str = "г"
+    meal_type: str
+
 
 
 class MealLogOut(BaseModel):
@@ -176,6 +178,7 @@ class FridgeItemAdd(BaseModel):
 class FridgeItemResponse(BaseModel):
     id: int
     quantity: float
+    unit: str = "г"
     added_date: date
     expiration_date: Optional[date] = None
     product: Optional[ProductShort] = None

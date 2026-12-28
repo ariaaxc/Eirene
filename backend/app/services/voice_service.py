@@ -23,7 +23,6 @@ YANDEX_STT_URL = "https://" + "stt.api.cloud.yandex.net/speech/v1/stt:recognize"
 
 morph = pymorphy3.MorphAnalyzer()
 
-# Приводим любые сказанные единицы к трем стандартным для селекта на фронте: "г", "кг", "шт"
 UNIT_NORMALIZE_MAP = {
     "г": ("г", 1.0),
     "гр": ("г", 1.0),
@@ -39,11 +38,17 @@ UNIT_NORMALIZE_MAP = {
     "упаковка": ("шт", 1.0),
     "пачка": ("шт", 1.0),
     "банка": ("шт", 1.0),
+    "бутылка": ("шт", 1.0),
+    "коробка": ("шт", 1.0),
+    "буханка": ("шт", 1.0),
+    "батон": ("шт", 1.0),
+    "пучок": ("шт", 1.0),
+    "головка": ("шт", 1.0),
+    "зубчик": ("шт", 1.0),
     "стакан": ("г", 200.0),
     "ложка": ("г", 15.0),
 }
 
-# Коэффициенты для перевода в граммы при записи в таблицу user_fridge
 SAVE_MULTIPLIERS = {
     "г": 1.0,
     "кг": 1000.0,
@@ -55,8 +60,14 @@ WORD_NUMBERS = {
     "полкилограмма": (0.5, "кг"),
     "поллитра": (0.5, "кг"),
     "пол-литра": (0.5, "кг"),
+    "полтора": (1.5, "шт"),
+    "полторы": (1.5, "шт"),
     "четверть": (250.0, "г"),
+    "полдесятка": (5.0, "шт"),
     "десяток": (10.0, "шт"),
+    "десятка": (10.0, "шт"),
+    "дюжина": (12.0, "шт"),
+    "дюжину": (12.0, "шт"),
     "пара": (2.0, "шт"),
     "пару": (2.0, "шт"),
     "один": (1.0, "шт"),
@@ -251,6 +262,7 @@ def extract_expiration_date(segment: str) -> tuple[Optional[date], str]:
             pass
 
     return None, text
+
 def extract_segment_amount_and_query(
     segment: str,
 ) -> tuple[float, str, str, Optional[date]]:
@@ -259,20 +271,51 @@ def extract_segment_amount_and_query(
     amount = 100.0
     unit_label = "г"
 
-    for word_num, (val, default_unit) in WORD_NUMBERS.items():
-        if re.search(rf"\b{re.escape(word_num)}\b", text):
-            unit_after = re.search(rf"\b{re.escape(word_num)}\s+([а-яё]+)", text)
-            norm_u = normalize_word(unit_after.group(1)) if unit_after else ""
-            if norm_u in UNIT_NORMALIZE_MAP:
-                std_unit, mult = UNIT_NORMALIZE_MAP[norm_u]
-                amount = val * mult
-                unit_label = std_unit
-                text = re.sub(rf"\b{re.escape(word_num)}\s+[а-яё]+\b", " ", text, count=1)
-            else:
-                amount = val
-                unit_label = default_unit
-                text = re.sub(rf"\b{re.escape(word_num)}\b", " ", text, count=1)
-            break
+    multipliers_words = {
+        "десяток": (10.0, "шт"),
+        "десятка": (10.0, "шт"),
+        "десятков": (10.0, "шт"),
+        "дюжина": (12.0, "шт"),
+        "дюжины": (12.0, "шт"),
+        "дюжин": (12.0, "шт"),
+        "сотня": (100.0, "г"),
+        "сотни": (100.0, "г"),
+        "сотен": (100.0, "г"),
+    }
+    mult_pattern = "|".join(multipliers_words.keys())
+    compound_match = re.search(
+        rf"\b(\d+(?:[.,]\d+)?|один|одна|одно|одну|два|две|три|четыре|пять|шесть|семь|восемь|девять|полтора|полторы)\s+({mult_pattern})\b",
+        text,
+    )
+    if compound_match:
+        raw_num = compound_match.group(1)
+        mult_word = compound_match.group(2)
+        base_val = (
+            float(raw_num.replace(",", "."))
+            if re.match(r"^\d", raw_num)
+            else WORD_NUMBERS[raw_num][0]
+        )
+        factor, u_label = multipliers_words[mult_word]
+        amount = base_val * factor
+        unit_label = u_label
+        text = text.replace(compound_match.group(0), " ", 1)
+    else:
+        for word_num, (val, default_unit) in WORD_NUMBERS.items():
+            if re.search(rf"\b{re.escape(word_num)}\b", text):
+                unit_after = re.search(rf"\b{re.escape(word_num)}\s+([а-яё]+)", text)
+                norm_u = normalize_word(unit_after.group(1)) if unit_after else ""
+                if norm_u in UNIT_NORMALIZE_MAP:
+                    std_unit, mult = UNIT_NORMALIZE_MAP[norm_u]
+                    amount = val * mult
+                    unit_label = std_unit
+                    text = re.sub(
+                        rf"\b{re.escape(word_num)}\s+[а-яё]+\b", " ", text, count=1
+                    )
+                else:
+                    amount = val
+                    unit_label = default_unit
+                    text = re.sub(rf"\b{re.escape(word_num)}\b", " ", text, count=1)
+                break
 
     num_match = re.search(r"(\d+(?:[.,]\d+)?)\s*([а-яёa-z]*)", text)
     if num_match:
@@ -301,6 +344,8 @@ def extract_segment_amount_and_query(
     product_query = " ".join(clean_words).strip()
 
     return amount, unit_label, product_query, exp_date
+
+
 
 
 def find_best_product(query: str, products: list, norm_product_map: dict):
@@ -411,13 +456,16 @@ async def save_voice_items_to_fridge(user_id: int, items: list) -> int:
                 exp_date = date.today() + timedelta(days=product.shelf_life_days)
 
             unit_key = (getattr(item, "unit", "г") or "г").lower().strip()
-            final_grams = float(item.grams) * SAVE_MULTIPLIERS.get(unit_key, 1.0)
+            if unit_key not in SAVE_MULTIPLIERS:
+                unit_key = "г"
+            final_grams = float(item.grams) * SAVE_MULTIPLIERS[unit_key]
 
             session.add(
                 UserFridge(
                     user_id=user_id,
                     product_id=product.id,
                     quantity=Decimal(str(round(final_grams, 2))),
+                    unit=unit_key,
                     added_date=date.today(),
                     expiration_date=exp_date,
                 )
@@ -426,6 +474,7 @@ async def save_voice_items_to_fridge(user_id: int, items: list) -> int:
 
         await session.commit()
     return saved_count
+
 
 def tokenize_and_split_without_commas(text: str, norm_product_map: dict) -> List[str]:
     prepared = re.sub(
@@ -438,13 +487,21 @@ def tokenize_and_split_without_commas(text: str, norm_product_map: dict) -> List
     raw_chunks = [c.strip() for c in prepared.split("|") if c.strip()]
     final_segments = []
 
+    ignored_catalog_words = {
+        "свежий", "сушеный", "копченый", "белый", "черный", "красный", "зеленый", "сладкий"
+    }
     product_stems = set()
     for norm_name in norm_product_map.keys():
-        first_w = norm_name.split()[0] if norm_name.split() else ""
-        if len(first_w) >= 3:
-            product_stems.add(get_word_stem(first_w))
+        for w in norm_name.split():
+            if len(w) >= 3 and w not in ignored_catalog_words:
+                product_stems.add(get_word_stem(w)[:4])
 
     number_triggers = set(WORD_NUMBERS.keys())
+    multiplier_words = {
+        "десяток", "десятка", "десятков",
+        "дюжина", "дюжины", "дюжин",
+        "сотня", "сотни", "сотен",
+    }
 
     for chunk in raw_chunks:
         words = chunk.split()
@@ -460,15 +517,33 @@ def tokenize_and_split_without_commas(text: str, norm_product_map: dict) -> List
             w = words[i]
             clean_w = re.sub(r"[^а-яёa-z0-9.,/-]", "", w)
             norm_w = normalize_word(re.sub(r"[^а-яёa-z]", "", clean_w))
-            stem_w = get_word_stem(norm_w) if len(norm_w) >= 3 else ""
+            stem_w = get_word_stem(norm_w)[:4] if len(norm_w) >= 3 else ""
 
-            is_date_context = (
-                i > 0 and normalize_word(re.sub(r"[^а-яё]", "", words[i - 1])) in {"до", "на", "через"}
+            prev_clean = (
+                re.sub(r"[^а-яёa-z0-9.,/-]", "", words[i - 1]) if i > 0 else ""
+            )
+            prev_norm = normalize_word(re.sub(r"[^а-яё]", "", prev_clean))
+
+            is_date_context = i > 0 and prev_norm in {"до", "на", "через"}
+
+            # Если текущее слово "десятка/дюжины/сотни", а перед ним стояло число ("два" или "2") —
+            # это единый множитель ("два десятка"), а не новое число
+            is_compound_multiplier = (
+                i > 0
+                and clean_w in multiplier_words
+                and (
+                    bool(re.match(r"^\d+(?:[.,]\d+)?$", prev_clean))
+                    or prev_clean in number_triggers
+                )
             )
 
             is_number_start = (
                 not is_date_context
-                and (bool(re.match(r"^\d+(?:[.,]\d+)?$", clean_w)) or clean_w in number_triggers)
+                and not is_compound_multiplier
+                and (
+                    bool(re.match(r"^\d+(?:[.,]\d+)?$", clean_w))
+                    or clean_w in number_triggers
+                )
             )
 
             is_product_word = (
@@ -476,6 +551,7 @@ def tokenize_and_split_without_commas(text: str, norm_product_map: dict) -> List
                 and stem_w in product_stems
                 and norm_w not in STOP_WORDS
                 and clean_w not in number_triggers
+                and clean_w not in multiplier_words
                 and norm_w not in UNIT_NORMALIZE_MAP
                 and norm_w not in MONTHS_MAP
             )
@@ -500,3 +576,4 @@ def tokenize_and_split_without_commas(text: str, norm_product_map: dict) -> List
             final_segments.append(" ".join(current_tokens))
 
     return final_segments
+

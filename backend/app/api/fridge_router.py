@@ -13,6 +13,25 @@ from app.schemas import FridgeItemAdd, FridgeItemResponse
 router = APIRouter(prefix="/fridge", tags=["Холодильник"])
 
 
+UNIT_MULTIPLIERS = {"г": 1.0, "кг": 1000.0, "шт": 100.0}
+
+def _format_fridge_items(items: List[UserFridge]) -> List[dict]:
+    formatted = []
+    for row in items:
+        u = (getattr(row, "unit", "г") or "г").lower().strip()
+        divisor = UNIT_MULTIPLIERS.get(u, 1.0)
+        formatted.append(
+            {
+                "id": row.id,
+                "quantity": round(float(row.quantity) / divisor, 2),
+                "unit": u,
+                "added_date": row.added_date,
+                "expiration_date": row.expiration_date,
+                "product": row.product,
+            }
+        )
+    return formatted
+
 @router.get("", response_model=List[FridgeItemResponse])
 async def get_user_fridge(current_user: User = Depends(get_current_user)):
     async with session_factory() as session:
@@ -22,7 +41,8 @@ async def get_user_fridge(current_user: User = Depends(get_current_user)):
             .options(selectinload(UserFridge.product))
         )
         result = await session.execute(query)
-        return result.scalars().all()
+        items = result.scalars().all()
+        return _format_fridge_items(items)
 
 
 @router.post("", response_model=FridgeItemResponse)
@@ -34,8 +54,10 @@ async def add_to_fridge(
         if not product:
             raise HTTPException(status_code=404, detail="Продукт не найден в базе")
 
-        unit_multipliers = {"г": 1.0, "кг": 1000.0, "шт": 100.0}
-        final_grams = item.quantity * unit_multipliers.get(item.unit.lower().strip(), 1.0)
+        unit_clean = (item.unit or "г").lower().strip()
+        if unit_clean not in UNIT_MULTIPLIERS:
+            unit_clean = "г"
+        final_grams = item.quantity * UNIT_MULTIPLIERS[unit_clean]
 
         exp_date = item.expiration_date
         if exp_date is None and product.shelf_life_days:
@@ -45,6 +67,7 @@ async def add_to_fridge(
             user_id=current_user.id,
             product_id=item.product_id,
             quantity=final_grams,
+            unit=unit_clean,
             added_date=item.added_date,
             expiration_date=exp_date,
         )
@@ -57,7 +80,8 @@ async def add_to_fridge(
             .options(selectinload(UserFridge.product))
         )
         result = await session.execute(query)
-        return result.scalar_one()
+        created_item = result.scalar_one()
+        return _format_fridge_items([created_item])[0]
 
 
 
@@ -101,7 +125,9 @@ async def get_expiring_products(current_user: User = Depends(get_current_user)):
             .options(selectinload(UserFridge.product))
         )
         result = await session.execute(query)
-        return result.scalars().all()
+        items = result.scalars().all()
+        return _format_fridge_items(items)
+
 
 @router.delete("")
 async def clear_fridge(current_user: User = Depends(get_current_user)):

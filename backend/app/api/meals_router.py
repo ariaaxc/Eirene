@@ -36,10 +36,13 @@ async def create_meal(
         if not product:
             raise HTTPException(status_code=404, detail="Продукт не найден")
 
+        unit_multipliers = {"г": 1.0, "кг": 1000.0, "шт": 100.0}
+        final_grams = data.quantity * unit_multipliers.get(data.unit.lower().strip(), 1.0)
+
         new_meal = MealLog(
             user_id=current_user.id,
             product_id=data.product_id,
-            quantity=data.quantity,
+            quantity=final_grams,
             meal_type=data.meal_type,
             eaten_at=datetime.now(),
         )

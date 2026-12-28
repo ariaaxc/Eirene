@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from rapidfuzz import process, fuzz
 from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy.orm import selectinload
 
 from app.api.auth_router import get_current_user
@@ -323,3 +324,42 @@ async def export_user_receipts_csv(current_user: User = Depends(get_current_user
     return StreamingResponse(
         generate_receipts_csv(current_user.id), media_type="text/csv", headers=headers
     )
+
+@router.delete("/{receipt_id}")
+async def delete_receipt(
+    receipt_id: int, current_user: User = Depends(get_current_user)
+):
+    """Удаляет конкретный чек (и все его позиции благодаря каскаду) текущего пользователя."""
+    async with session_factory() as session:
+        query = select(Receipt).where(
+            Receipt.id == receipt_id,
+            Receipt.user_id == current_user.id,
+        )
+        result = await session.execute(query)
+        receipt = result.scalar_one_or_none()
+        if not receipt:
+            raise HTTPException(status_code=404, detail="Чек не найден")
+
+        await session.delete(receipt)
+        await session.commit()
+        return {"status": "success", "message": "Чек удален"}
+
+@router.delete("")
+async def clear_all_receipts(current_user: User = Depends(get_current_user)):
+    """Удаляет всю историю чеков текущего пользователя."""
+    async with session_factory() as session:
+        # Сначала удаляем позиции чеков пользователя (на случай, если в БД нет ON DELETE CASCADE)
+        user_receipts_subq = select(Receipt.id).where(Receipt.user_id == current_user.id)
+        await session.execute(
+            delete(ReceiptItem).where(ReceiptItem.receipt_id.in_(user_receipts_subq))
+        )
+
+        result = await session.execute(
+            delete(Receipt).where(Receipt.user_id == current_user.id)
+        )
+        await session.commit()
+        return {
+            "status": "success",
+            "message": "История чеков очищена",
+            "deleted_count": result.rowcount,
+        }
