@@ -23,10 +23,12 @@ describe('дневник питания', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Выберите продукт');
     await user.type(screen.getByRole('combobox', { name: 'Продукт' }), 'Бан');
     await user.click(await screen.findByRole('option', { name: 'Бананы' }));
-    await user.type(screen.getByLabelText('Количество, г'), '200');
+    await user.type(screen.getByLabelText('Количество'), '2');
+    await user.selectOptions(screen.getByLabelText('Единица измерения'), 'шт');
+    expect(screen.getByText('Сервер рассчитывает одну штуку как 100 г.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Добавить' }));
     const remove = await screen.findByRole('button', { name: 'Удалить запись: Бананы' });
-    expect(posted).toEqual({ product_id: 15, quantity: 200, meal_type: 'breakfast' });
+    expect(posted).toEqual({ product_id: 15, quantity: 2, unit: 'шт', meal_type: 'breakfast' });
     const card = remove.closest('article')!;
     expect(within(card).getByText('Завтрак · 200 г')).toBeInTheDocument();
     expect(within(card).getByText(/Б 10 г · Ж 3 г · У 8 г/)).toBeInTheDocument();

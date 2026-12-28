@@ -30,3 +30,4 @@
 .diary-add__error { color: #b91c1c; background: #fef2f2; border-radius: 8px; padding: 10px 12px; font-size: 13px; grid-column: 1 / -1; }
 .diary-meal__alternatives + .diary-meal__alternatives { margin-left: 8px; }
 @media (max-width: 560px) { .diary-add__form { grid-template-columns: minmax(0,1fr); } }
+.diary-add__unit-hint { color: #64748b; font-size: 12px; grid-column: 1 / -1; margin: 0; }

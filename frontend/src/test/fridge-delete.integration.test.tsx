@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FridgePage } from '../pages/FridgePage';
@@ -6,7 +6,7 @@ import { mockApi } from './mockApi';
 
 function setup(fail = false) {
   let products = [
-    { id: 17, quantity: 100, expiration_date: '2099-12-30', product: { id: 999, name: 'Молоко' } },
+    { id: 17, quantity: 1.5, unit: 'кг', expiration_date: '2099-12-30', product: { id: 999, name: 'Молоко' } },
     { id: 18, quantity: 50, expiration_date: '2000-01-01', product: { id: 998, name: 'Сыр' } },
   ];
   const requests: string[] = [];
@@ -30,6 +30,7 @@ function setup(fail = false) {
 describe('удаление из холодильника', () => {
   it('удаляет запись по её id и обновляет продукты, счётчики и заполненность', async () => {
     const requests = setup(); const user = userEvent.setup();
+    expect(await screen.findByText('1,5 кг')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Удалить Молоко' }));
     expect(await screen.findByRole('heading', { name: 'Сыр' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Молоко' })).not.toBeInTheDocument();
@@ -42,12 +43,13 @@ describe('удаление из холодильника', () => {
   });
   it('очищает весь холодильник только после подтверждения', async () => {
     const requests = setup(); const user = userEvent.setup();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     const clear = await screen.findByRole('button', { name: 'Очистить всё' });
     await user.click(clear);
-    expect(confirm).toHaveBeenCalledWith('Удалить все продукты из холодильника?');
+    expect(screen.getByText('Удалить все продукты из холодильника?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Отмена' }));
     expect(requests).not.toContain('delete /fridge');
     await user.click(clear);
+    await user.click(screen.getByRole('button', { name: 'Удалить все' }));
     expect(await screen.findByText('Здесь пока пусто')).toBeInTheDocument();
     expect(requests).toContain('delete /fridge');
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');

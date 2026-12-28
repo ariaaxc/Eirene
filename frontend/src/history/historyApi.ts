@@ -8,3 +8,5 @@ export async function getPurchaseHistory(signal?: AbortSignal): Promise<Purchase
   if (!Array.isArray(data) || !data.every((receipt: ServerReceipt) => receipt && typeof receipt.id === 'number' && isNumber(receipt.total_amount) && Array.isArray(receipt.items) && receipt.items.every(item => typeof item.raw_name === 'string' && isNumber(item.price) && isNumber(item.quantity)))) throw new Error('Неожиданный формат истории покупок');
   return (data as ServerReceipt[]).map(receipt => ({ id: receipt.id, purchased_at: receipt.purchased_at, store_name: receipt.store_name, total: receipt.total_amount, items: receipt.items.map(item => ({ name: item.raw_name, price: item.price, quantity: item.quantity })) }));
 }
+export async function deleteReceipt(id: number): Promise<void> { await api.delete(`/receipts/${id}`); }
+export async function clearPurchaseHistory(): Promise<void> { await api.delete('/receipts'); }

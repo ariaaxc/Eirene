@@ -41,6 +41,7 @@ export function FridgePage() {
   const [attempt, setAttempt] = useState(0);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [confirmClear, setConfirmClear] = useState(false);
   const deletePending = useRef(false);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
@@ -59,7 +60,7 @@ export function FridgePage() {
   const syncPending = useRef(false);
   const handleDelete = async (id?: number) => {
     if (deletePending.current) return;
-    if (id === undefined && !window.confirm('Удалить все продукты из холодильника?')) return;
+    setConfirmClear(false);
     deletePending.current = true; setDeleting(true); setDeleteError('');
     try {
       if (id === undefined) await clearFridge();
@@ -138,7 +139,8 @@ export function FridgePage() {
         <div className="fridge-counter fridge-counter--soon"><span>Скоро истекает</span><strong>{counts.soon}</strong><small>сегодня – 2 дня</small></div>
         <div className="fridge-counter fridge-counter--expired"><span>Просрочены</span><strong>{counts.expired}</strong><small>срок уже истёк</small></div>
       </div>
-      <section className="fridge-products" aria-labelledby="products-heading"><div className="fridge-products__heading"><div><p className="fridge-kicker">ВАШИ ЗАПАСЫ</p><h2 id="products-heading">Продукты на полках</h2></div><div className="fridge-products__actions"><span className="fridge-products__count">{data.products.length} шт.</span>{data.products.length > 0 && <Button type="button" variant="danger" size="sm" disabled={deleting} onClick={() => void handleDelete()}>Очистить всё</Button>}</div></div>
+      <section className="fridge-products" aria-labelledby="products-heading"><div className="fridge-products__heading"><div><p className="fridge-kicker">ВАШИ ЗАПАСЫ</p><h2 id="products-heading">Продукты на полках</h2></div><div className="fridge-products__actions"><span className="fridge-products__count">{data.products.length} шт.</span>{data.products.length > 0 && <Button type="button" variant="danger" size="sm" disabled={deleting} onClick={() => setConfirmClear(true)}>Очистить всё</Button>}</div></div>
+        {confirmClear && <section className="fridge-confirm" aria-labelledby="fridge-confirm-title"><h3 id="fridge-confirm-title">Удалить все продукты из холодильника?</h3><p>Это действие нельзя отменить.</p><div><Button type="button" variant="danger" disabled={deleting} onClick={() => void handleDelete()}>Удалить все</Button><Button type="button" variant="ghost" disabled={deleting} onClick={() => setConfirmClear(false)}>Отмена</Button></div></section>}
         {deleteError && <p className="fridge-delete-error" role="alert">{deleteError}</p>}
         {counts.unknown > 0 && <p className="fridge-unknown">Без даты срока годности: {counts.unknown}</p>}
         {data.products.length ? <div className="fridge-products__list">{data.products.map(product => <ProductCard key={product.id} product={product} disabled={deleting} onDelete={id => void handleDelete(id)} />)}</div> : <div className="fridge-empty"><span aria-hidden="true">◌</span><h3>Здесь пока пусто</h3><p>Когда в холодильнике появятся продукты, они отобразятся здесь.</p></div>}

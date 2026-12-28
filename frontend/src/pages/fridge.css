@@ -8,3 +8,7 @@
 .fridge-products__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .fridge-product__actions { display: flex; justify-content: flex-end; margin-top: 10px; }
 .fridge-delete-error { color: #b91c1c; background: #fef2f2; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin: 16px 0 0; }
+.fridge-confirm { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; margin-top: 16px; padding: 14px; }
+.fridge-confirm h3 { font-size: 14px; margin: 0; }
+.fridge-confirm p { color: #64748b; font-size: 13px; margin: 6px 0 10px; }
+.fridge-confirm > div { display: flex; flex-wrap: wrap; gap: 8px; }
